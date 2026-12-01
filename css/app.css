@@ -1,0 +1,93 @@
+/*
+VOICE: calm, warm, encouraging – a backstage coach, not a teacher.
+IDEA: the backstage area: curtain, spotlight, stage manager's cue sheet.
+COLOUR and TYPE: curtain bordeaux, warm stage white, spotlight yellow; Archivo Narrow for titles, Archivo for text.
+*/
+:root{
+  color-scheme:light;
+  --bg:#fbf6f1;--ink:#2a0f16;--curtain:#6d1426;--onc:#f8efe6;
+  --spot:#ffd23f;--mute:#7a5a60;--card:#fff;--line:#ead8d4;--danger:#c0392b;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme=light]){
+    color-scheme:dark;
+    --bg:#1c0a0f;--ink:#f6ece4;--curtain:#4a0d19;--mute:#c9b2b0;--card:#2a1218;--line:#4a2a31;
+  }
+}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#1c0a0f;--ink:#f6ece4;--curtain:#4a0d19;--mute:#c9b2b0;--card:#2a1218;--line:#4a2a31;
+}
+
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+header{background:var(--curtain);color:var(--onc);
+  padding:calc(22px + env(safe-area-inset-top)) max(5vw,16px,env(safe-area-inset-right)) 0 max(5vw,16px,env(safe-area-inset-left));
+  background-image:repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0 14px,rgba(255,255,255,.04) 14px 30px)}
+h1{font:700 clamp(32px,7vw,46px)/1.05 "Archivo Narrow",Archivo,sans-serif;margin:0 0 4px;text-wrap:balance}
+header p{margin:0 0 16px;opacity:.85}
+nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav a{flex:none;color:var(--onc);text-decoration:none;padding:12px 16px;border-radius:12px 12px 0 0;font-weight:600;min-height:44px}
+nav a[aria-current=true]{background:var(--bg);color:var(--ink)}
+:focus-visible{outline:3px solid var(--spot);outline-offset:2px}
+main{max-width:720px;margin:0 auto;padding:24px max(5vw,16px) calc(48px + env(safe-area-inset-bottom))}
+section{display:none}section.on{display:block}
+h2{font:700 28px/1.1 "Archivo Narrow",Archivo,sans-serif;margin:0 0 8px}
+h3{font-size:17px;margin:28px 0 6px}
+.mute{color:var(--mute);font-size:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+button{font:600 16px Archivo,sans-serif;min-height:44px;padding:10px 18px;border-radius:999px;border:2px solid var(--curtain);background:var(--curtain);color:var(--onc);cursor:pointer;touch-action:manipulation}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button.icon{min-width:44px;padding:0 10px;background:transparent;border-color:transparent;color:var(--mute)}
+button[hidden]{display:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+.stage{position:relative;height:300px;border-radius:20px;background:radial-gradient(ellipse at 50% 110%,#3a0a14,#12050a 70%);overflow:hidden;margin:12px 0}
+.beam{position:absolute;left:50%;top:-10%;width:70%;height:120%;transform:translateX(-50%);background:linear-gradient(rgba(255,210,63,.18),rgba(255,210,63,0) 85%);clip-path:polygon(42% 0,58% 0,100% 100%,0 100%)}
+.spot{position:absolute;left:50%;top:56%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;
+  background:radial-gradient(circle,#fff6cf,var(--spot) 55%,rgba(255,210,63,0) 72%);transform:scale(.6);transition:transform 1s ease-in-out}
+.cue{position:absolute;left:0;right:0;bottom:18px;text-align:center;color:#fff3d6;font:700 22px "Archivo Narrow",sans-serif}
+.count{position:absolute;top:14px;right:16px;color:#f6d9a8;font-size:14px}
+
+ol.steps{list-style:none;padding:0;margin:0}
+ol.steps li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.steps input{width:24px;height:24px;margin-top:2px;accent-color:var(--curtain);flex:none}
+ol.steps li.done label{opacity:.5;text-decoration:line-through}
+ol.steps label{display:inline;font-weight:400;margin:0}
+
+label{font-weight:600;display:block;margin:14px 0 6px}
+textarea,input[type=text],input[type=number],select{width:100%;font:16px Archivo,sans-serif;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+textarea{min-height:130px;resize:vertical}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin:12px 0}
+.card b{display:block;margin-bottom:4px}
+.evcard{display:grid;grid-template-columns:1fr 7em auto;gap:10px;align-items:end}
+.evcard label{margin:0 0 6px}
+@media (max-width:420px){.evcard{grid-template-columns:1fr auto}.evcard .evname{grid-column:1/-1}}
+
+.big{position:fixed;inset:0;background:#12050a;color:#fff6e6;display:none;flex-direction:column;justify-content:center;
+  padding:max(6vw,env(safe-area-inset-top)) 6vw max(6vw,env(safe-area-inset-bottom));z-index:9;
+  font:700 clamp(26px,6.5vw,54px)/1.25 Archivo,sans-serif;white-space:pre-wrap;overflow:auto}
+.big.on{display:flex}
+.big button{position:absolute;top:calc(16px + env(safe-area-inset-top));right:16px;background:transparent;border-color:#6b3b44;color:#fff6e6}
+
+.clock{font:700 clamp(56px,16vw,96px)/1 "Archivo Narrow",sans-serif;font-variant-numeric:tabular-nums;margin:8px 0}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--curtain)}
+.bar i.over{background:var(--danger)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.x{width:44px;padding:0}
+.stars button{min-height:44px;min-width:44px;padding:0;border:0;background:transparent;color:var(--mute);font-size:26px}
+.stars button.on{color:#d39b00}
+
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10;
+  display:flex;gap:12px;align-items:center;background:var(--ink);color:var(--bg);padding:10px 12px 10px 18px;border-radius:999px;
+  box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:calc(100vw - 32px)}
+.toast[hidden]{display:none}
+.toast button{min-height:36px;padding:6px 14px;background:var(--spot);border-color:var(--spot);color:#2a0f16}
+
+@media (prefers-reduced-motion:reduce){.spot{transition:none!important}}

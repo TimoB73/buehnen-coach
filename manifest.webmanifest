@@ -1,0 +1,24 @@
+{
+  "name": "Bühnen-Coach",
+  "short_name": "Bühnen-Coach",
+  "description": "Ruhig auf die Bühne: Atemübung, Laufzettel, Einstieg, Üben mit Stoppuhr und Spickzettel.",
+  "lang": "de",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fbf6f1",
+  "theme_color": "#6d1426",
+  "categories": ["lifestyle", "productivity", "education"],
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Gleich geht's los", "url": "./#jetzt" },
+    { "name": "Üben", "url": "./#ueben" }
+  ]
+}

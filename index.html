@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bühnen-Coach</title>
+<meta name="description" content="Ruhig auf die Bühne: Atemübung, Laufzettel, Einstieg, Üben mit Stoppuhr und Spickzettel.">
+<meta name="theme-color" content="#6d1426">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bühnen-Coach">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Archivo+Narrow:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header>
+  <h1>Bühnen-Coach</h1>
+  <p id="subtitle">Ruhig auf die Bühne.</p>
+  <nav id="nav" aria-label="Bereiche">
+    <a href="#jetzt">Gleich geht's los</a><a href="#einstieg">Mein Einstieg</a><a href="#ueben">Üben</a><a href="#spick">Spickzettel</a><a href="#mehr">Mehr</a>
+  </nav>
+</header>
+
+<main>
+<section id="s-jetzt">
+  <h2>5 Minuten vor dem Auftritt</h2>
+  <p class="mute">Atmen mit dem Spotlight: zweimal durch die Nase einatmen, lange durch den Mund aus.</p>
+  <div class="stage" aria-live="polite"><div class="beam"></div><div class="spot" id="spot"></div><div class="count" id="cnt">0 / 5</div><div class="cue" id="cue">Bereit?</div></div>
+  <div class="row"><button id="bStart">Atmen starten</button><button class="ghost" id="bStop">Stopp</button></div>
+  <h3>Laufzettel</h3>
+  <ol class="steps" id="steps"></ol>
+  <div class="row" style="margin-top:12px"><button class="ghost" id="bReset">Haken zurücksetzen</button></div>
+</section>
+
+<section id="s-einstieg">
+  <h2>Mein Einstieg</h2>
+  <p class="mute">Die ersten 2–3 Sätze wortwörtlich. Der Rest darf frei sein.</p>
+  <label for="ev">Anlass</label>
+  <select id="ev" class="evsel"></select>
+  <label for="txt">Erste Sätze</label>
+  <textarea id="txt"></textarea>
+  <label for="trans">Übergänge &amp; Geländer-Sätze</label>
+  <textarea id="trans" style="min-height:90px"></textarea>
+  <div class="row" style="margin-top:12px"><button id="bBig">Groß anzeigen</button><span class="mute" id="saved"></span></div>
+</section>
+
+<section id="s-ueben">
+  <h2>Laut üben</h2>
+  <p class="mute">Jeder Durchlauf laut und am Stück. Ziel: <span id="goalTxt">8</span> Durchläufe vor dem Termin.</p>
+  <label for="ev2">Anlass</label>
+  <select id="ev2" class="evsel"></select>
+  <div class="row" style="justify-content:space-between;align-items:flex-end">
+    <div class="clock" id="clock">00:00</div>
+    <div style="width:9em"><label for="target" style="margin-top:0">Zielzeit (Min)</label><input type="number" id="target" min="1" max="180" inputmode="numeric"></div>
+  </div>
+  <div class="bar" aria-hidden="true"><i id="tbar" style="width:0"></i></div>
+  <div class="row" style="margin-top:14px"><button id="bRun">Start</button><button class="ghost" id="bSave">Durchlauf speichern</button><button class="ghost" id="bDiscard">Verwerfen</button></div>
+  <label id="starsLbl">Wie fühlte es sich an?</label>
+  <div class="stars" id="stars" role="radiogroup" aria-labelledby="starsLbl"></div>
+  <h3>Fortschritt</h3>
+  <div class="bar"><i id="pbar" style="width:0"></i></div>
+  <p class="mute" id="ptext"></p>
+  <table><thead><tr><th>Datum</th><th class="n">Dauer</th><th class="n">Gefühl</th><th class="n"><span class="sr">Löschen</span></th></tr></thead><tbody id="log"></tbody></table>
+</section>
+
+<section id="s-spick">
+  <h2>Spickzettel</h2>
+  <div id="tips"></div>
+</section>
+
+<section id="s-mehr">
+  <h2>Mehr</h2>
+
+  <h3>Anlässe</h3>
+  <p class="mute">Für jeden Auftritt eigener Einstieg, eigene Zielzeit, eigenes Übungsprotokoll.</p>
+  <div id="events"></div>
+  <div class="row"><button class="ghost" id="bAddEv">+ Anlass hinzufügen</button></div>
+
+  <label for="goal">Ziel: Durchläufe pro Anlass</label>
+  <input type="number" id="goal" min="1" max="99" inputmode="numeric" style="max-width:9em">
+
+  <h3>Daten &amp; Gerätewechsel</h3>
+  <p class="mute">Alles bleibt auf diesem Gerät – kein Konto, kein Server. Zum Umziehen auf ein anderes Gerät: hier exportieren, Datei rüberschicken, dort importieren.</p>
+  <div class="row">
+    <button id="bExport">Exportieren</button>
+    <button class="ghost" id="bImport">Importieren</button>
+    <input type="file" id="fImport" accept="application/json,.json" hidden>
+  </div>
+  <p class="mute" id="dataMsg" role="status"></p>
+
+  <h3>App installieren</h3>
+  <div id="install">
+    <p class="mute" id="installTxt">Im Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ wählen. Danach läuft der Bühnen-Coach auch offline.</p>
+    <div class="row"><button id="bInstall" hidden>Jetzt installieren</button></div>
+  </div>
+
+  <h3>Darstellung</h3>
+  <label for="theme">Farbschema</label>
+  <select id="theme" style="max-width:14em">
+    <option value="system">Wie Gerät</option><option value="light">Hell</option><option value="dark">Dunkel</option>
+  </select>
+
+  <p class="mute" style="margin-top:28px">Bühnen-Coach <span id="ver"></span></p>
+</section>
+</main>
+
+<div class="big" id="big" role="dialog" aria-modal="true" aria-label="Einstieg groß"><button id="bClose">Schließen</button><div id="bigtxt"></div></div>
+<div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button id="toastBtn" hidden></button></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
