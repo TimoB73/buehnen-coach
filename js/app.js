@@ -1,6 +1,6 @@
 import { load, save, persist, normalize, newEvent, SCHEMA } from './store.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -62,12 +62,21 @@ const show = () => {
 addEventListener('hashchange', show);
 show();
 
-/* ---------- Occasions (selects + subtitle) ---------- */
+/* ---------- Occasions (selects) ---------- */
+const NEW = '__new';
 function drawEventSelects() {
-  const opts = state.events.map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('');
+  const opts = state.events.map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')
+    + `<option value="${NEW}">＋ Neue Veranstaltung …</option>`;
   $('#ev').innerHTML = opts; $('#ev').value = ev(state.sel.intro).id;
   $('#ev2').innerHTML = opts; $('#ev2').value = ev(state.sel.practice).id;
-  $('#subtitle').textContent = 'Für: ' + state.events.map(e => e.name).join(' · ');
+}
+// Handles the "＋ Neue Veranstaltung" entry in a select. Returns the new event id, or null if cancelled.
+function createFromSelect(sel, current) {
+  const name = (prompt('Name der Veranstaltung:') || '').trim().slice(0, 80);
+  if (!name) { sel.value = current; return null; }
+  const e = newEvent(name);
+  state.events.push(e);
+  return e.id;
 }
 
 /* ---------- Cue sheet ---------- */
@@ -132,7 +141,15 @@ const loadIntro = () => {
   $('#txt').placeholder = e.ph || 'Deine ersten Sätze, wortwörtlich …';
   $('#saved').textContent = '';
 };
-$('#ev').onchange = () => { state.sel.intro = $('#ev').value; commit(); loadIntro(); };
+$('#ev').onchange = () => {
+  let id = $('#ev').value;
+  if (id === NEW) {
+    id = createFromSelect($('#ev'), state.sel.intro);
+    if (!id) return;
+    state.sel.intro = id; commit(); renderAll(); $('#txt').focus(); return;
+  }
+  state.sel.intro = id; commit(); loadIntro();
+};
 const saveIntro = () => {
   const e = ev(state.sel.intro);
   e.intro = $('#txt').value; e.trans = $('#trans').value;
@@ -192,8 +209,10 @@ const drawPractice = () => { $('#target').value = curE().target; drawClock(); dr
 
 $('#ev2').onchange = () => {
   // Switching occasion pauses a running timer of the other occasion.
+  let id = $('#ev2').value;
+  if (id === NEW) { id = createFromSelect($('#ev2'), state.sel.practice); if (!id) return; }
   if (state.timer?.t0) { state.timer.acc += (Date.now() - state.timer.t0) / 1000; state.timer.t0 = null; stopTick(); }
-  state.sel.practice = $('#ev2').value; commit(); drawPractice();
+  state.sel.practice = id; commit(); renderAll();
 };
 $('#target').onchange = () => {
   const v = Math.min(180, Math.max(1, Math.round(+$('#target').value) || 1));
@@ -243,7 +262,7 @@ function drawEvents() {
     return `<div class="card evcard" data-id="${esc(e.id)}">
       <div class="evname"><label for="en-${esc(e.id)}">Name</label><input type="text" id="en-${esc(e.id)}" data-f="name" value="${esc(e.name)}" maxlength="80"></div>
       <div><label for="et-${esc(e.id)}">Zielzeit (Min)</label><input type="number" id="et-${esc(e.id)}" data-f="target" min="1" max="180" inputmode="numeric" value="${e.target}"></div>
-      <button type="button" class="ghost" data-act="del" aria-label="Anlass ${esc(e.name)} löschen">Löschen</button>
+      <button type="button" class="ghost" data-act="del" aria-label="Veranstaltung ${esc(e.name)} löschen">Löschen</button>
       <p class="mute" style="grid-column:1/-1;margin:0">${n} Durchl${n === 1 ? 'auf' : 'äufe'} gespeichert</p>
     </div>`;
   }).join('');
@@ -258,7 +277,7 @@ $('#events').addEventListener('change', e => {
 $('#events').addEventListener('click', e => {
   if (e.target.dataset.act !== 'del') return;
   const id = e.target.closest('[data-id]').dataset.id;
-  if (state.events.length < 2) { toast('Mindestens ein Anlass bleibt bestehen.'); return; }
+  if (state.events.length < 2) { toast('Mindestens eine Veranstaltung bleibt bestehen.'); return; }
   const x = state.events.find(v => v.id === id);
   if (!confirm(`„${x.name}“ mit Einstieg und allen Durchläufen löschen?`)) return;
   state.events = state.events.filter(v => v.id !== id);
@@ -267,7 +286,7 @@ $('#events').addEventListener('click', e => {
   state = normalize(state); commit(); renderAll();
 });
 $('#bAddEv').onclick = () => {
-  const e = newEvent('Neuer Auftritt');
+  const e = newEvent('Neue Veranstaltung');
   state.events.push(e); state.sel.intro = e.id; commit(); renderAll();
   $('#en-' + e.id)?.select();
 };
@@ -299,7 +318,7 @@ $('#fImport').onchange = async () => {
     const raw = JSON.parse(await f.text());
     if (raw?.app !== 'buehnen-coach' || raw.schema > SCHEMA) throw new Error('format');
     const next = normalize(raw);
-    if (!confirm(`Import enthält ${next.events.length} Anlässe und ${next.runs.length} Durchläufe. Die Daten auf diesem Gerät werden ersetzt. Fortfahren?`)) return;
+    if (!confirm(`Import enthält ${next.events.length} Veranstaltungen und ${next.runs.length} Durchläufe. Die Daten auf diesem Gerät werden ersetzt. Fortfahren?`)) return;
     state = next; stopTick(); commit(); applyTheme(); renderAll();
     $('#dataMsg').textContent = 'Import abgeschlossen.';
   } catch {

@@ -5,10 +5,10 @@ Installierbare Web-App (PWA) gegen Lampenfieber – läuft auf Android, iPhone/i
 ## Funktionen
 
 - **Gleich geht's los:** Atemübung mit wachsendem/schrumpfendem Spotlight (5 Runden), Laufzettel zum Abhaken.
-- **Mein Einstieg:** erste Sätze und Übergangssätze je Anlass, Vollbild-Anzeige („Groß anzeigen“).
+- **Mein Einstieg:** erste Sätze und Übergangssätze je Veranstaltung, Vollbild-Anzeige („Groß anzeigen“). Neue Veranstaltungen direkt im Auswahlmenü über „＋ Neue Veranstaltung …“ anlegen.
 - **Üben:** Stoppuhr mit Zielzeit, Bewertung 1–5, Fortschritt bis zum Ziel (Standard 8 Durchläufe). Läuft nach Neuladen weiter.
 - **Spickzettel:** Tipps gegen Lampenfieber.
-- **Mehr:** Anlässe verwalten, Ziel festlegen, Export/Import, Installation, Hell/Dunkel.
+- **Mehr:** Veranstaltungen verwalten, Ziel festlegen, Export/Import, Installation, Hell/Dunkel.
 - Bildschirm bleibt beim Atmen, Üben und in der Vollbild-Anzeige an (Wake Lock, wo unterstützt).
 
 ## Daten
@@ -43,7 +43,7 @@ Bei jedem Release `VERSION` in `sw.js` und `js/app.js` erhöhen – sonst sehen 
 
 ## Veröffentlichen
 
-**GitHub Pages:** Workflow `.github/workflows/pages.yml` ist vorbereitet. Einmalig unter *Settings → Pages → Source: GitHub Actions* aktivieren. Bei privaten Repos setzt Pages einen bezahlten GitHub-Plan voraus; alternativ das Repo öffentlich machen (es enthält keine persönlichen Daten außer den Beispiel-Anlässen).
+**GitHub Pages:** Workflow `.github/workflows/pages.yml` ist vorbereitet. Einmalig unter *Settings → Pages → Source: GitHub Actions* aktivieren. Bei privaten Repos setzt Pages einen bezahlten GitHub-Plan voraus; alternativ das Repo öffentlich machen (es enthält keine persönlichen Daten außer den Beispiel-Veranstaltungenn).
 
 **Alternativ:** Vercel oder Netlify – Repo verbinden, kein Build-Befehl, Ausgabeordner `.`.
 
