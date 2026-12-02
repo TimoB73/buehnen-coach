@@ -1,6 +1,7 @@
 import { load, save, persist, normalize, newEvent, SCHEMA } from './store.js';
+import { readSpeechFile, wordCount, SpeechFileError, MAX_CHARS } from './speech.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.0';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -50,7 +51,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ---------- Tabs ---------- */
-const tabs = ['jetzt', 'einstieg', 'ueben', 'spick', 'mehr'];
+const tabs = ['jetzt', 'einstieg', 'rede', 'ueben', 'spick', 'mehr'];
 const show = () => {
   const h = location.hash.slice(1);
   const t = tabs.includes(h) ? h : 'jetzt';
@@ -69,6 +70,7 @@ function drawEventSelects() {
     + `<option value="${NEW}">＋ Neue Veranstaltung …</option>`;
   $('#ev').innerHTML = opts; $('#ev').value = ev(state.sel.intro).id;
   $('#ev2').innerHTML = opts; $('#ev2').value = ev(state.sel.practice).id;
+  $('#ev3').innerHTML = opts; $('#ev3').value = ev(state.sel.speech).id;
 }
 // Handles the "＋ Neue Veranstaltung" entry in a select. Returns the new event id, or null if cancelled.
 function createFromSelect(sel, current) {
@@ -181,6 +183,7 @@ $('#bBig').onclick = bigOpen;
 $('#bClose').onclick = bigClose;
 addEventListener('keydown', e => { if (e.key === 'Escape' && $('#big').classList.contains('on')) bigClose(); });
 
+
 /* ---------- Practice timer ---------- */
 // Timer state lives in `state.timer` so a reload or app switch does not lose a run.
 let tick = null, rating = 0;
@@ -198,6 +201,7 @@ const drawClock = () => {
   $('#tbar').style.width = Math.min(100, s / T * 100) + '%';
   $('#tbar').classList.toggle('over', s > T);
   $('#bRun').textContent = running() ? 'Pause' : (s > 0 ? 'Weiter' : 'Start');
+  drawReaderClock();
 };
 const startTick = () => { clearInterval(tick); tick = setInterval(drawClock, 250); wakeOn('timer'); };
 const stopTick = () => { clearInterval(tick); tick = null; wakeOff('timer'); };
@@ -216,7 +220,7 @@ const drawLog = () => {
     ? r.slice().reverse().map(x => `<tr><td>${esc(new Date(x.d).toLocaleDateString('de-DE'))}</td><td class="n">${esc(fmt(x.s))}</td><td class="n">${'★'.repeat(x.g) || '–'}</td><td class="x"><button type="button" class="icon" data-del="${x.d}" aria-label="Durchlauf vom ${esc(new Date(x.d).toLocaleString('de-DE'))} löschen">×</button></td></tr>`).join('')
     : '<tr><td colspan="4" class="mute">Noch keine Durchläufe. Der erste ist der wichtigste.</td></tr>';
 };
-const drawPractice = () => { $('#target').value = curE().target; drawClock(); drawLog(); };
+const drawPractice = () => { $('#target').value = curE().target; $('#bPrRead').hidden = !curE().speech.trim(); drawClock(); drawLog(); };
 
 $('#ev2').onchange = () => {
   // Switching occasion pauses a running timer of the other occasion.
@@ -250,6 +254,129 @@ $('#log').addEventListener('click', e => {
   const d = +e.target.dataset.del;
   if (!d || !confirm('Diesen Durchlauf löschen?')) return;
   state.runs = state.runs.filter(r => !(r.d === d && r.e === curE().id)); commit(); drawLog();
+});
+
+/* ---------- Speech script ---------- */
+const WPM = 120; // typical speaking rate for a prepared speech, words per minute
+const spE = () => ev(state.sel.speech);
+const drawSpeechInfo = () => {
+  const e = spE(), n = wordCount(e.speech);
+  if (!n) { $('#spInfo').textContent = 'Noch kein Redetext für diese Veranstaltung.'; return; }
+  const min = Math.max(1, Math.round(n / WPM));
+  let t = `${n.toLocaleString('de-DE')} Wörter · ca. ${min} Min. Sprechzeit`;
+  if (min > e.target) t += ` – länger als die Zielzeit (${e.target} Min.)`;
+  if (e.speechName) t += ` · aus „${e.speechName}“`;
+  $('#spInfo').textContent = t;
+};
+const loadSpeech = () => {
+  $('#speech').value = spE().speech; $('#spSaved').textContent = '';
+  $('#bSpRead').disabled = !spE().speech.trim();
+  drawSpeechInfo();
+};
+$('#ev3').onchange = () => {
+  let id = $('#ev3').value;
+  if (id === NEW) { id = createFromSelect($('#ev3'), state.sel.speech); if (!id) return; state.sel.speech = id; commit(); renderAll(); return; }
+  state.sel.speech = id; commit(); loadSpeech();
+};
+$('#speech').oninput = () => {
+  const e = spE();
+  e.speech = $('#speech').value.slice(0, MAX_CHARS);
+  commit(); $('#spSaved').textContent = 'Gespeichert auf diesem Gerät';
+  $('#bSpRead').disabled = !e.speech.trim(); drawSpeechInfo(); drawPractice();
+};
+$('#bSpLoad').onclick = () => $('#fSpeech').click();
+$('#fSpeech').onchange = async () => {
+  const f = $('#fSpeech').files[0]; $('#fSpeech').value = '';
+  if (!f) return;
+  const e = spE();
+  if (e.speech.trim() && !confirm(`Den vorhandenen Redetext von „${e.name}“ durch „${f.name}“ ersetzen?`)) return;
+  try {
+    e.speech = await readSpeechFile(f);
+    e.speechName = f.name;
+    commit(); loadSpeech(); drawPractice();
+    toast('Redetext geladen.');
+  } catch (err) {
+    $('#spInfo').textContent = err instanceof SpeechFileError ? err.message : 'Die Datei konnte nicht gelesen werden.';
+  }
+};
+$('#bSpDel').onclick = () => {
+  const e = spE();
+  if (!e.speech || !confirm(`Redetext von „${e.name}“ löschen?`)) return;
+  e.speech = ''; e.speechName = ''; commit(); loadSpeech(); drawPractice();
+};
+
+/* ---------- Reader / teleprompter ---------- */
+let rEvent = null, rRaf = null, rPos = 0, rLast = 0;
+const R = () => state.reader;
+const drawReaderStyle = () => {
+  $('#rText').style.fontSize = R().size + 'px';
+  $('#rSpeed').textContent = 'Tempo ' + R().speed;
+};
+const drawReaderClock = () => {
+  const on = $('#reader').classList.contains('on') && state.timer && state.timer.e === rEvent;
+  $('#rClock').hidden = !on;
+  if (on) {
+    const t = state.timer, s = t.acc + (t.t0 ? (Date.now() - t.t0) / 1000 : 0);
+    $('#rClock').textContent = fmt(s);
+  }
+  $('#rTimer').classList.toggle('on', !!(state.timer?.t0 && state.timer.e === rEvent));
+};
+function readerOpen(id) {
+  const e = ev(id);
+  rEvent = e.id;
+  $('#rTitle').textContent = e.name;
+  const box = $('#rText');
+  box.replaceChildren(...e.speech.split(/\n{2,}/).map(par => { const p = document.createElement('p'); p.textContent = par; return p; }));
+  drawReaderStyle(); drawReaderClock();
+  $('#toast').hidden = true;
+  $('#reader').classList.add('on');
+  box.scrollTop = 0; rPos = 0;
+  box.focus();
+  wakeOn('reader');
+}
+function readerPlay(on) {
+  cancelAnimationFrame(rRaf); rRaf = null;
+  $('#rPlay').textContent = on ? '❚❚ Pause' : '▶ Scrollen';
+  if (!on) return;
+  const box = $('#rText');
+  rPos = box.scrollTop; rLast = performance.now();
+  const step = now => {
+    const dt = Math.min(.1, (now - rLast) / 1000); rLast = now;
+    if (Math.abs(box.scrollTop - rPos) > 3) rPos = box.scrollTop; // user scrolled by hand
+    // Level 1..10 ≈ 0.06..0.6 lines per second.
+    rPos += R().speed * .06 * R().size * 1.5 * dt;
+    box.scrollTop = rPos;
+    if (box.scrollTop + box.clientHeight >= box.scrollHeight - 1) { readerPlay(false); return; }
+    rRaf = requestAnimationFrame(step);
+  };
+  rRaf = requestAnimationFrame(step);
+}
+function readerClose() {
+  readerPlay(false);
+  $('#reader').classList.remove('on');
+  wakeOff('reader');
+  if (state.timer?.t0 && state.timer.e === rEvent) toast('Stoppuhr läuft weiter – unter „Üben“ speichern.', 'Zu Üben', () => { location.hash = '#ueben'; }, 8000);
+}
+const setReader = (k, d, min, max) => { R()[k] = Math.min(max, Math.max(min, R()[k] + d)); commit(); drawReaderStyle(); };
+$('#bSpRead').onclick = () => readerOpen(state.sel.speech);
+$('#bPrRead').onclick = () => readerOpen(state.sel.practice);
+$('#rClose').onclick = readerClose;
+$('#rPlay').onclick = () => readerPlay(!rRaf);
+$('#rSlower').onclick = () => setReader('speed', -1, 1, 10);
+$('#rFaster').onclick = () => setReader('speed', 1, 1, 10);
+$('#rSmaller').onclick = () => setReader('size', -4, 16, 72);
+$('#rBigger').onclick = () => setReader('size', 4, 16, 72);
+// Start/pause the practice stopwatch for this occasion right from the reader.
+$('#rTimer').onclick = () => {
+  if (state.timer && state.timer.e !== rEvent && elapsed() > 0 && !confirm('Für eine andere Veranstaltung läuft schon eine Zeit. Verwerfen und neu starten?')) return;
+  if (state.sel.practice !== rEvent) { state.sel.practice = rEvent; drawEventSelects(); drawPractice(); }
+  $('#bRun').click();
+};
+$('#reader').addEventListener('keydown', e => {
+  if (e.key === 'Escape') readerClose();
+  else if (e.key === ' ' && e.target === $('#rText')) { e.preventDefault(); readerPlay(!rRaf); }
+  else if (e.key === '+') setReader('speed', 1, 1, 10);
+  else if (e.key === '-') setReader('speed', -1, 1, 10);
 });
 
 /* ---------- Tips ---------- */
@@ -374,7 +501,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 
 /* ---------- Render ---------- */
 function renderAll() {
-  drawEventSelects(); drawSteps(); loadIntro(); drawStars(); drawPractice(); drawEvents();
+  drawEventSelects(); drawSteps(); loadIntro(); loadSpeech(); drawStars(); drawPractice(); drawEvents();
   $('#goal').value = state.goal; $('#theme').value = state.theme;
   if (running()) startTick();
 }

@@ -24,7 +24,7 @@
   <h1>Bühnen-Coach</h1>
   <p id="subtitle">Ruhig auf die Bühne.</p>
   <nav id="nav" aria-label="Bereiche">
-    <a href="#jetzt">Gleich geht's los</a><a href="#einstieg">Mein Einstieg</a><a href="#ueben">Üben</a><a href="#spick">Spickzettel</a><a href="#mehr">Mehr</a>
+    <a href="#jetzt">Gleich geht's los</a><a href="#einstieg">Mein Einstieg</a><a href="#rede">Rede</a><a href="#ueben">Üben</a><a href="#spick">Spickzettel</a><a href="#mehr">Mehr</a>
   </nav>
 </header>
 
@@ -91,6 +91,22 @@
   <div class="row" style="margin-top:12px"><button id="bBig">Groß anzeigen</button><span class="mute" id="saved"></span></div>
 </section>
 
+<section id="s-rede">
+  <h2>Meine Rede</h2>
+  <p class="mute">Der ganze Redetext zum Nachlesen und Üben. Als Datei laden (Word, LibreOffice, Text) oder einfach einfügen.</p>
+  <label for="ev3">Veranstaltung</label>
+  <select id="ev3" class="evsel"></select>
+  <div class="row" style="margin-top:14px">
+    <button id="bSpRead">Lesen &amp; üben</button>
+    <button class="ghost" id="bSpLoad">Datei laden</button>
+    <input type="file" id="fSpeech" accept=".docx,.odt,.txt,.md,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text" hidden>
+  </div>
+  <p class="mute" id="spInfo" role="status"></p>
+  <label for="speech">Redetext</label>
+  <textarea id="speech" class="speech" placeholder="Text hier einfügen oder oben eine Datei laden (.docx, .odt, .txt, .md)."></textarea>
+  <div class="row" style="margin-top:12px"><button class="ghost" id="bSpDel">Text löschen</button><span class="mute" id="spSaved"></span></div>
+</section>
+
 <section id="s-ueben">
   <h2>Laut üben</h2>
   <p class="mute">Jeder Durchlauf laut und am Stück. Ziel: <span id="goalTxt">8</span> Durchläufe vor dem Termin.</p>
@@ -101,7 +117,7 @@
     <div style="width:9em"><label for="target" style="margin-top:0">Zielzeit (Min)</label><input type="number" id="target" min="1" max="180" inputmode="numeric"></div>
   </div>
   <div class="bar" aria-hidden="true"><i id="tbar" style="width:0"></i></div>
-  <div class="row" style="margin-top:14px"><button id="bRun">Start</button><button class="ghost" id="bSave">Durchlauf speichern</button><button class="ghost" id="bDiscard">Verwerfen</button></div>
+  <div class="row" style="margin-top:14px"><button id="bRun">Start</button><button class="ghost" id="bSave">Durchlauf speichern</button><button class="ghost" id="bDiscard">Verwerfen</button><button class="ghost" id="bPrRead" hidden>Redetext anzeigen</button></div>
   <label id="starsLbl">Wie fühlte es sich an?</label>
   <div class="stars" id="stars" role="radiogroup" aria-labelledby="starsLbl"></div>
   <h3>Fortschritt</h3>
@@ -152,6 +168,23 @@
 </main>
 
 <div class="big" id="big" role="dialog" aria-modal="true" aria-label="Einstieg groß"><button id="bClose">Schließen</button><div id="bigtxt"></div></div>
+<div class="reader" id="reader" role="dialog" aria-modal="true" aria-labelledby="rTitle">
+  <div class="rbar">
+    <button class="rbtn" id="rClose" aria-label="Schließen">✕</button>
+    <span class="rtitle" id="rTitle"></span>
+    <span class="rclock" id="rClock" hidden></span>
+    <button class="rbtn" id="rSmaller" aria-label="Schrift kleiner">A−</button>
+    <button class="rbtn" id="rBigger" aria-label="Schrift größer">A+</button>
+  </div>
+  <div class="rtext" id="rText" tabindex="0"></div>
+  <div class="rbar rbottom">
+    <button class="rbtn" id="rSlower" aria-label="Langsamer scrollen">−</button>
+    <button class="rplay" id="rPlay">▶ Scrollen</button>
+    <button class="rbtn" id="rFaster" aria-label="Schneller scrollen">+</button>
+    <span class="rspeed" id="rSpeed"></span>
+    <button class="rbtn rtimer" id="rTimer" aria-label="Stoppuhr starten oder pausieren" title="Stoppuhr">⏱</button>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button id="toastBtn" hidden></button></div>
 
 <script type="module" src="js/app.js"></script>

@@ -11,15 +11,16 @@ export const defaultState = () => ({
   goal: 8,
   theme: 'system',
   done: [],
-  sel: { intro: 'geb', practice: 'geb' },
+  sel: { intro: 'geb', practice: 'geb', speech: 'geb' },
+  reader: { size: 28, speed: 4 },   // speech reader: font size px, auto-scroll level 1..10
   events: [
     {
-      id: 'geb', name: 'Janas Geburtstag', target: 10, intro: '',
+      id: 'geb', name: 'Janas Geburtstag', target: 10, intro: '', speech: '', speechName: '',
       trans: 'Überleitung zum Spiel: „Und jetzt seid ihr gefragt …“',
       ph: 'z. B. „Liebe Jana, keine Sorge – das hier wird keine lange Rede …“',
     },
     {
-      id: 'konf', name: 'Konferenz (Englisch)', target: 20, intro: '',
+      id: 'konf', name: 'Konferenz (Englisch)', target: 20, intro: '', speech: '', speechName: '',
       trans: "So what does this mean?\nHere's the surprising part.\nLet me show you why.\nGood question – let's discuss after the session.",
       ph: 'z. B. „Imagine a copper line thinner than a human hair …“',
     },
@@ -43,6 +44,8 @@ export function normalize(raw) {
         intro: str(e.intro),
         trans: str(e.trans),
         ph: str(e.ph).slice(0, 200),
+        speech: typeof e.speech === 'string' ? e.speech.slice(0, 300000) : '',
+        speechName: str(e.speechName).slice(0, 200),
       }))
     : d.events;
   if (!events.length) events.push(newEvent('Mein Auftritt'));
@@ -68,12 +71,13 @@ export function normalize(raw) {
     goal: num(raw.goal, 1, 99, d.goal),
     theme: ['system', 'light', 'dark'].includes(raw.theme) ? raw.theme : 'system',
     done: Array.isArray(raw.done) ? raw.done.filter(Number.isInteger) : [],
-    sel: { intro: pick(raw.sel?.intro), practice: pick(raw.sel?.practice) },
+    sel: { intro: pick(raw.sel?.intro), practice: pick(raw.sel?.practice), speech: pick(raw.sel?.speech) },
+    reader: { size: num(raw.reader?.size, 16, 72, 28), speed: num(raw.reader?.speed, 1, 10, 4) },
     events, runs, timer,
   };
 }
 
-export const newEvent = name => ({ id: uid(), name, target: 10, intro: '', trans: '', ph: '' });
+export const newEvent = name => ({ id: uid(), name, target: 10, intro: '', trans: '', ph: '', speech: '', speechName: '' });
 
 export function load() {
   try {
