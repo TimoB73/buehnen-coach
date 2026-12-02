@@ -12,7 +12,7 @@ export const defaultState = () => ({
   theme: 'system',
   done: [],
   cur: 'geb',        // the occasion selected in every tab
-  reader: { size: 28, speed: 4 },   // speech reader: font size px, auto-scroll level 1..10
+  reader: { size: 28, speed: 4 },   // speech reader: font size px, auto-scroll level 1..20
   cardSize: 30,      // font size in the flash-card view
   events: [
     {
@@ -77,7 +77,7 @@ export function normalize(raw) {
     done: Array.isArray(raw.done) ? raw.done.filter(Number.isInteger) : [],
     // Older versions kept a separate selection per tab; the practice one wins.
     cur: pick(raw.cur ?? raw.sel?.practice ?? raw.sel?.intro),
-    reader: { size: num(raw.reader?.size, 16, 72, 28), speed: num(raw.reader?.speed, 1, 10, 4) },
+    reader: { size: num(raw.reader?.size, 16, 72, 28), speed: num(raw.reader?.speed, 1, 20, 4) },
     cardSize: num(raw.cardSize, 18, 80, 30),
     rec: raw.rec !== false,
     events, runs, timer,

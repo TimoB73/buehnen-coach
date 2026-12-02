@@ -1,6 +1,6 @@
 // Offline support: precache the app shell, cache Google Fonts at runtime.
 // Bump VERSION on every release so clients pick up the new files.
-const VERSION = 'bc-v1.6.0';
+const VERSION = 'bc-v1.6.1';
 const SHELL = [
   './', 'index.html', 'css/app.css', 'js/app.js', 'js/store.js', 'js/speech.js', 'js/cards.js', 'js/recorder.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-full.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',

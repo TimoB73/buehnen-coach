@@ -3,7 +3,7 @@ import { readSpeechFile, wordCount, SpeechFileError, MAX_CHARS } from './speech.
 import { speechToCards } from './cards.js';
 import { RunRecorder, recSupported, putRec, getRec, delRec, allRecIds, pruneRecs, fmtBytes } from './recorder.js';
 
-export const VERSION = '1.6.0';
+export const VERSION = '1.6.1';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -407,10 +407,12 @@ $('#bSpDel').onclick = () => {
 
 /* ---------- Reader / teleprompter ---------- */
 let rEvent = null, rRaf = null, rPos = 0, rLast = 0;
+const MAX_SPEED = 20;
 const R = () => state.reader;
 const drawReaderStyle = () => {
   $('#rText').style.fontSize = R().size + 'px';
-  $('#rSpeed').textContent = 'Tempo ' + R().speed;
+  $('#rSpeed').textContent = `Tempo ${R().speed} / ${MAX_SPEED}`;
+  $('#rFaster').disabled = R().speed >= MAX_SPEED; $('#rSlower').disabled = R().speed <= 1;
 };
 // Stopwatch display in the reader and the card view (both show the current occasion).
 const drawReaderClock = () => {
@@ -446,7 +448,7 @@ function readerPlay(on) {
   const step = now => {
     const dt = Math.min(.1, (now - rLast) / 1000); rLast = now;
     if (Math.abs(box.scrollTop - rPos) > 3) rPos = box.scrollTop; // user scrolled by hand
-    // Level 1..10 ≈ 0.06..0.6 lines per second.
+    // Level 1..20 ≈ 0.06..1.2 lines per second (linear, so a saved level keeps its speed).
     rPos += R().speed * .06 * R().size * 1.5 * dt;
     box.scrollTop = rPos;
     if (box.scrollTop + box.clientHeight >= box.scrollHeight - 1) { readerPlay(false); return; }
@@ -465,8 +467,8 @@ $('#bSpRead').onclick = () => readerOpen(state.cur);
 $('#bPrRead').onclick = () => readerOpen(state.cur);
 $('#rClose').onclick = readerClose;
 $('#rPlay').onclick = () => readerPlay(!rRaf);
-$('#rSlower').onclick = () => setReader('speed', -1, 1, 10);
-$('#rFaster').onclick = () => setReader('speed', 1, 1, 10);
+$('#rSlower').onclick = () => setReader('speed', -1, 1, MAX_SPEED);
+$('#rFaster').onclick = () => setReader('speed', 1, 1, MAX_SPEED);
 $('#rSmaller').onclick = () => setReader('size', -4, 16, 72);
 $('#rBigger').onclick = () => setReader('size', 4, 16, 72);
 // Start/pause the practice stopwatch for the current occasion from the reader or card view.
@@ -479,8 +481,8 @@ $('#rTimer').onclick = toggleTimer;
 $('#reader').addEventListener('keydown', e => {
   if (e.key === 'Escape') readerClose();
   else if (e.key === ' ' && e.target === $('#rText')) { e.preventDefault(); readerPlay(!rRaf); }
-  else if (e.key === '+') setReader('speed', 1, 1, 10);
-  else if (e.key === '-') setReader('speed', -1, 1, 10);
+  else if (e.key === '+') setReader('speed', 1, 1, MAX_SPEED);
+  else if (e.key === '-') setReader('speed', -1, 1, MAX_SPEED);
 });
 
 /* ---------- Flash cards ---------- */
