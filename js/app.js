@@ -1,6 +1,6 @@
 import { load, save, persist, normalize, newEvent, SCHEMA } from './store.js';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -106,13 +106,24 @@ $('#steps').addEventListener('change', e => {
 $('#bReset').onclick = () => { state.done = []; commit(); drawSteps(); };
 
 /* ---------- Breathing ---------- */
-const phases = [['Einatmen (Nase)', 1500, .85], ['Nochmal kurz ein', 800, 1], ['Langsam ausatmen (Mund)', 5000, .45], ['', 700, .45]];
+// [cue text, duration ms, light level 0 (exhaled) .. 1 (fully inhaled)]
+const phases = [['Einatmen (Nase)', 1500, .75], ['Nochmal kurz ein', 800, 1], ['Langsam ausatmen (Mund)', 5000, 0], ['', 700, 0]];
+const REST = .3;
+// The spotlight "breathes": cone brightness, floor pool and halo follow the breath level.
+const setLight = (b, ms) => {
+  const parts = [[$('#stConeEl'), .55 + .45 * b, 1], [$('#stPoolEl'), 1, .8 + .35 * b], [$('#stHaloEl'), .35 + .65 * b, .8 + .35 * b]];
+  for (const [el, op, sc] of parts) {
+    if (!el) continue;
+    el.style.transitionDuration = ms + 'ms';
+    el.style.opacity = op;
+    el.style.transform = `scale(${sc})`;
+  }
+};
+setLight(REST, 0);
 let bt = null, cyc = 0, ph = 0;
-const spot = $('#spot');
 const breathStep = () => {
-  const [txt, ms, sc] = phases[ph];
-  spot.style.transitionDuration = ms + 'ms';
-  spot.style.transform = `scale(${sc})`;
+  const [txt, ms, lvl] = phases[ph];
+  setLight(lvl, ms);
   if (txt) $('#cue').textContent = txt;
   if (ph === 0 && navigator.vibrate) { try { navigator.vibrate(30); } catch { /* ignore */ } }
   bt = setTimeout(() => {
@@ -127,7 +138,7 @@ const breathStep = () => {
 };
 const breathStop = m => {
   clearTimeout(bt); bt = null;
-  spot.style.transform = 'scale(.6)';
+  setLight(REST, 1000);
   $('#cue').textContent = m || 'Bereit?';
   wakeOff('breath');
 };

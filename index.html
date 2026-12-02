@@ -12,6 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Bühnen-Coach">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,7 +32,47 @@
 <section id="s-jetzt">
   <h2>5 Minuten vor dem Auftritt</h2>
   <p class="mute">Atmen mit dem Spotlight: zweimal durch die Nase einatmen, lange durch den Mund aus.</p>
-  <div class="stage" aria-live="polite"><div class="beam"></div><div class="spot" id="spot"></div><div class="count" id="cnt">0 / 5</div><div class="cue" id="cue">Bereit?</div></div>
+  <div class="stage" aria-live="polite">
+    <!-- Stage scene: lamp → cone → pool, person at mic stand, curtains. Elements extend past the viewBox so any aspect ratio stays seamless. -->
+    <svg class="scene" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet" overflow="visible" aria-hidden="true" focusable="false">
+      <defs>
+        <radialGradient id="stFloor" gradientUnits="userSpaceOnUse" cx="200" cy="300" r="420"><stop offset="0" stop-color="#3a0a14"/><stop offset="1" stop-color="#12050a"/></radialGradient>
+        <linearGradient id="stFold" x1="0" x2="1"><stop offset="0" stop-color="#3a0812"/><stop offset=".5" stop-color="#6d1426"/><stop offset="1" stop-color="#3a0812"/></linearGradient>
+        <pattern id="stFolds" width="18" height="10" patternUnits="userSpaceOnUse"><rect width="18" height="10" fill="url(#stFold)"/></pattern>
+        <linearGradient id="stShadeL" gradientUnits="userSpaceOnUse" x1="-60" x2="66"><stop offset="0" stop-color="#12050a" stop-opacity=".55"/><stop offset="1" stop-color="#12050a" stop-opacity="0"/></linearGradient>
+        <linearGradient id="stCone" gradientUnits="userSpaceOnUse" x1="0" y1="58" x2="0" y2="262"><stop offset="0" stop-color="#fff1b8" stop-opacity=".75"/><stop offset=".55" stop-color="#ffd23f" stop-opacity=".32"/><stop offset="1" stop-color="#ffd23f" stop-opacity=".22"/></linearGradient>
+        <radialGradient id="stPool"><stop offset="0" stop-color="#fff3c4" stop-opacity=".95"/><stop offset=".6" stop-color="#ffd23f" stop-opacity=".55"/><stop offset="1" stop-color="#ffd23f" stop-opacity="0"/></radialGradient>
+        <radialGradient id="stHalo"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".55"/><stop offset="1" stop-color="#ffd23f" stop-opacity="0"/></radialGradient>
+        <radialGradient id="stLens"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".9"/><stop offset="1" stop-color="#ffd23f" stop-opacity="0"/></radialGradient>
+        <g id="stCurtain"><path d="M-500 -300 H58 Q48 150 66 330 V600 H-500 Z" fill="url(#stFolds)"/><path d="M-500 -300 H58 Q48 150 66 330 V600 H-500 Z" fill="url(#stShadeL)"/></g>
+      </defs>
+      <rect x="-500" y="-300" width="1400" height="900" fill="url(#stFloor)"/>
+      <path id="stConeEl" class="breath" d="M183 58 L217 58 L292 262 L108 262 Z" fill="url(#stCone)"/>
+      <ellipse id="stPoolEl" class="breath grow" cx="200" cy="262" rx="96" ry="15" fill="url(#stPool)"/>
+      <ellipse id="stHaloEl" class="breath grow" cx="200" cy="175" rx="55" ry="85" fill="url(#stHalo)"/>
+      <g fill="#16050a" stroke="#16050a" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="200" cy="126" r="13" stroke="none"/>
+        <path stroke="none" d="M186 149 Q200 141 214 149 L219 158 L214 206 L186 206 L181 158 Z"/>
+        <path fill="none" stroke-width="11" d="M193 204 L190 258 M207 204 L210 258"/>
+        <path fill="none" stroke-width="7.5" d="M184 154 L179 200 M216 154 L221 200"/>
+        <path fill="none" stroke-width="8" d="M184 260 L195 260 M205 260 L216 260"/>
+        <path fill="none" stroke-width="3.5" d="M236 262 L236 160 L214 140"/>
+        <path fill="none" stroke-width="3" d="M224 262 L236 250 L248 262"/>
+        <ellipse cx="211" cy="137" rx="6" ry="4.5" transform="rotate(-40 211 137)" stroke="none"/>
+      </g>
+      <use href="#stCurtain"/>
+      <use href="#stCurtain" transform="translate(400 0) scale(-1 1)"/>
+      <path d="M-500 -300 H900 V22 Q850 34 800 26 Q750 34 700 22 Q650 34 600 26 Q550 34 500 22 Q450 34 400 26 Q350 34 300 22 Q250 34 200 26 Q150 34 100 22 Q50 34 0 26 Q-50 34 -100 22 Q-150 34 -200 26 Q-250 34 -300 22 Q-350 34 -400 26 Q-450 34 -500 22 Z" fill="url(#stFolds)"/>
+      <g transform="translate(200 40)">
+        <path d="M-3 -20 L-3 -14 M3 -20 L3 -14" stroke="#3a1a22" stroke-width="3"/>
+        <rect x="-18" y="-16" width="36" height="26" rx="5" fill="#2b1218" stroke="#4a2a31" stroke-width="2"/>
+        <path d="M-15 10 L15 10 L19 18 L-19 18 Z" fill="#3a1a22"/>
+        <ellipse cx="0" cy="18" rx="30" ry="10" fill="url(#stLens)"/>
+        <ellipse cx="0" cy="18" rx="17" ry="4.5" fill="#fff6cf"/>
+      </g>
+    </svg>
+    <div class="count" id="cnt">0 / 5</div><div class="cue" id="cue">Bereit?</div>
+  </div>
   <div class="row"><button id="bStart">Atmen starten</button><button class="ghost" id="bStop">Stopp</button></div>
   <h3>Laufzettel</h3>
   <ol class="steps" id="steps"></ol>
