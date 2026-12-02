@@ -11,16 +11,17 @@ export const defaultState = () => ({
   goal: 8,
   theme: 'system',
   done: [],
-  sel: { intro: 'geb', practice: 'geb', speech: 'geb' },
+  cur: 'geb',        // the occasion selected in every tab
   reader: { size: 28, speed: 4 },   // speech reader: font size px, auto-scroll level 1..10
+  cardSize: 30,      // font size in the flash-card view
   events: [
     {
-      id: 'geb', name: 'Janas Geburtstag', target: 10, intro: '', speech: '', speechName: '',
+      id: 'geb', name: 'Janas Geburtstag', target: 10, intro: '', speech: '', speechName: '', cards: [],
       trans: 'Überleitung zum Spiel: „Und jetzt seid ihr gefragt …“',
       ph: 'z. B. „Liebe Jana, keine Sorge – das hier wird keine lange Rede …“',
     },
     {
-      id: 'konf', name: 'Konferenz (Englisch)', target: 20, intro: '', speech: '', speechName: '',
+      id: 'konf', name: 'Konferenz (Englisch)', target: 20, intro: '', speech: '', speechName: '', cards: [],
       trans: "So what does this mean?\nHere's the surprising part.\nLet me show you why.\nGood question – let's discuss after the session.",
       ph: 'z. B. „Imagine a copper line thinner than a human hair …“',
     },
@@ -47,6 +48,7 @@ export function normalize(raw) {
         ph: str(e.ph).slice(0, 200),
         speech: typeof e.speech === 'string' ? e.speech.slice(0, 300000) : '',
         speechName: str(e.speechName).slice(0, 200),
+        cards: Array.isArray(e.cards) ? e.cards.filter(c => typeof c === 'string').slice(0, 300).map(c => c.slice(0, 3000)) : [],
       }))
     : d.events;
   if (!events.length) events.push(newEvent('Mein Auftritt'));
@@ -73,14 +75,16 @@ export function normalize(raw) {
     goal: num(raw.goal, 1, 99, d.goal),
     theme: ['system', 'light', 'dark'].includes(raw.theme) ? raw.theme : 'system',
     done: Array.isArray(raw.done) ? raw.done.filter(Number.isInteger) : [],
-    sel: { intro: pick(raw.sel?.intro), practice: pick(raw.sel?.practice), speech: pick(raw.sel?.speech) },
+    // Older versions kept a separate selection per tab; the practice one wins.
+    cur: pick(raw.cur ?? raw.sel?.practice ?? raw.sel?.intro),
     reader: { size: num(raw.reader?.size, 16, 72, 28), speed: num(raw.reader?.speed, 1, 10, 4) },
+    cardSize: num(raw.cardSize, 18, 80, 30),
     rec: raw.rec !== false,
     events, runs, timer,
   };
 }
 
-export const newEvent = name => ({ id: uid(), name, target: 10, intro: '', trans: '', ph: '', speech: '', speechName: '' });
+export const newEvent = name => ({ id: uid(), name, target: 10, intro: '', trans: '', ph: '', speech: '', speechName: '', cards: [] });
 
 export function load() {
   try {

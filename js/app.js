@@ -2,7 +2,7 @@ import { load, save, persist, normalize, newEvent, SCHEMA } from './store.js';
 import { readSpeechFile, wordCount, SpeechFileError, MAX_CHARS } from './speech.js';
 import { RunRecorder, recSupported, putRec, getRec, delRec, allRecIds, pruneRecs, fmtBytes } from './recorder.js';
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.5.0';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,6 +17,8 @@ const commit = () => {
   }
 };
 const ev = id => state.events.find(e => e.id === id) || state.events[0];
+// One occasion is selected for the whole app; every tab shows and edits the same one.
+const cur = () => ev(state.cur);
 
 /* ---------- Toast ---------- */
 let toastTimer = null;
@@ -52,7 +54,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ---------- Tabs ---------- */
-const tabs = ['jetzt', 'einstieg', 'rede', 'ueben', 'spick', 'mehr'];
+const tabs = ['jetzt', 'einstieg', 'rede', 'karten', 'ueben', 'spick', 'mehr'];
 const show = () => {
   const h = location.hash.slice(1);
   const t = tabs.includes(h) ? h : 'jetzt';
@@ -64,23 +66,27 @@ const show = () => {
 addEventListener('hashchange', show);
 show();
 
-/* ---------- Occasions (selects) ---------- */
+/* ---------- Occasion selection (shared by all tabs) ---------- */
 const NEW = '__new';
 function drawEventSelects() {
   const opts = state.events.map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')
     + `<option value="${NEW}">＋ Neue Veranstaltung …</option>`;
-  $('#ev').innerHTML = opts; $('#ev').value = ev(state.sel.intro).id;
-  $('#ev2').innerHTML = opts; $('#ev2').value = ev(state.sel.practice).id;
-  $('#ev3').innerHTML = opts; $('#ev3').value = ev(state.sel.speech).id;
+  document.querySelectorAll('select.evsel').forEach(sel => { sel.innerHTML = opts; sel.value = cur().id; });
 }
-// Handles the "＋ Neue Veranstaltung" entry in a select. Returns the new event id, or null if cancelled.
-function createFromSelect(sel, current) {
+// Switch the occasion everywhere. A running stopwatch of the previous occasion is paused, not lost.
+function selectEvent(id) {
+  if (id === state.cur) return;
+  if (state.timer?.t0) { state.timer.acc += (Date.now() - state.timer.t0) / 1000; state.timer.t0 = null; stopTick(); rec.pause(); }
+  state.cur = id; commit(); renderAll();
+}
+document.querySelectorAll('select.evsel').forEach(sel => sel.addEventListener('change', () => {
+  if (sel.value !== NEW) { selectEvent(sel.value); return; }
   const name = (prompt('Name der Veranstaltung:') || '').trim().slice(0, 80);
-  if (!name) { sel.value = current; return null; }
+  if (!name) { sel.value = cur().id; return; }
   const e = newEvent(name);
   state.events.push(e);
-  return e.id;
-}
+  selectEvent(e.id);
+}));
 
 /* ---------- Cue sheet ---------- */
 const steps = [
@@ -150,22 +156,13 @@ $('#bStop').onclick = () => breathStop();
 
 /* ---------- Intro ---------- */
 const loadIntro = () => {
-  const e = ev(state.sel.intro);
+  const e = cur();
   $('#txt').value = e.intro; $('#trans').value = e.trans;
   $('#txt').placeholder = e.ph || 'Deine ersten Sätze, wortwörtlich …';
   $('#saved').textContent = '';
 };
-$('#ev').onchange = () => {
-  let id = $('#ev').value;
-  if (id === NEW) {
-    id = createFromSelect($('#ev'), state.sel.intro);
-    if (!id) return;
-    state.sel.intro = id; commit(); renderAll(); $('#txt').focus(); return;
-  }
-  state.sel.intro = id; commit(); loadIntro();
-};
 const saveIntro = () => {
-  const e = ev(state.sel.intro);
+  const e = cur();
   e.intro = $('#txt').value; e.trans = $('#trans').value;
   commit();
   $('#saved').textContent = 'Gespeichert auf diesem Gerät';
@@ -188,7 +185,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && $('#big').classList
 /* ---------- Practice timer ---------- */
 // Timer state lives in `state.timer` so a reload or app switch does not lose a run.
 let tick = null, rating = 0;
-const curE = () => ev(state.sel.practice);
+const curE = cur;
 const elapsed = () => {
   const t = state.timer;
   if (!t || t.e !== curE().id) return 0;
@@ -218,19 +215,12 @@ const drawLog = () => {
   $('#pbar').style.width = Math.min(100, r.length / g * 100) + '%';
   $('#ptext').textContent = r.length + ' von ' + g + ' Durchläufen' + (r.length >= g ? ' – stark, Ziel erreicht.' : '');
   $('#log').innerHTML = r.length
-    ? r.slice().reverse().map(x => `<tr><td>${esc(new Date(x.d).toLocaleDateString('de-DE'))}</td><td class="n">${esc(fmt(x.s))}</td><td class="n">${'★'.repeat(x.g) || '–'}</td><td class="x">${x.a ? `<button type="button" class="icon play" data-play="${x.d}" aria-label="Aufnahme vom ${esc(new Date(x.d).toLocaleString('de-DE'))} anhören" title="Anhören">▶</button><button type="button" class="icon" data-delrec="${x.d}" aria-label="Nur die Aufnahme löschen" title="Aufnahme löschen (${fmtBytes(x.a.size)})">🗑</button>` : ''}<button type="button" class="icon" data-del="${x.d}" aria-label="Durchlauf vom ${esc(new Date(x.d).toLocaleString('de-DE'))} löschen" title="Durchlauf löschen">×</button></td></tr>`).join('')
+    ? r.slice().reverse().map(x => `<tr><td>${esc(new Date(x.d).toLocaleDateString('de-DE'))}</td><td class="n">${esc(fmt(x.s))}</td><td class="n">${'★'.repeat(x.g) || '–'}</td><td class="x">${x.a ? `<button type="button" class="playbtn${playing === x.d ? ' on' : ''}" data-play="${x.d}" aria-label="Aufnahme vom ${esc(new Date(x.d).toLocaleString('de-DE'))} anhören" title="Anhören">▶</button><button type="button" class="icon" data-delrec="${x.d}" aria-label="Nur die Aufnahme löschen" title="Aufnahme löschen (${fmtBytes(x.a.size)})">🗑</button>` : ''}<button type="button" class="icon" data-del="${x.d}" aria-label="Durchlauf vom ${esc(new Date(x.d).toLocaleString('de-DE'))} löschen" title="Durchlauf löschen">×</button></td></tr>`).join('')
     : '<tr><td colspan="4" class="mute">Noch keine Durchläufe. Der erste ist der wichtigste.</td></tr>';
   drawRecInfo();
 };
 const drawPractice = () => { $('#target').value = curE().target; $('#bPrRead').hidden = !curE().speech.trim(); drawClock(); drawLog(); };
 
-$('#ev2').onchange = () => {
-  // Switching occasion pauses a running timer of the other occasion.
-  let id = $('#ev2').value;
-  if (id === NEW) { id = createFromSelect($('#ev2'), state.sel.practice); if (!id) return; }
-  if (state.timer?.t0) { state.timer.acc += (Date.now() - state.timer.t0) / 1000; state.timer.t0 = null; stopTick(); rec.pause(); }
-  state.sel.practice = id; commit(); renderAll();
-};
 $('#target').onchange = () => {
   const v = Math.min(180, Math.max(1, Math.round(+$('#target').value) || 1));
   curE().target = v; $('#target').value = v; commit(); drawClock(); drawEvents();
@@ -301,7 +291,7 @@ const drawRecState = () => {
   const live = rec.recording;
   el.classList.toggle('live', live);
   el.textContent = live ? 'Aufnahme läuft' : rec.active ? 'Aufnahme pausiert' : rec.stale ? 'Aufnahme beendet – wird beim Speichern gesichert' : '';
-  $('#rClock').classList.toggle('live', live);
+  drawReaderClock();
 };
 rec.onstate = st => {
   if (st === 'ended') toast('Das Mikrofon wurde vom System beendet. Das bisher Aufgenommene wird beim Speichern gesichert.', null, null, 8000);
@@ -311,7 +301,7 @@ const recRuns = () => state.runs.filter(r => r.a);
 const drawRecInfo = () => {
   const mine = state.runs.filter(r => r.a && r.e === curE().id);
   $('#recInfo').textContent = !recSupported() ? 'Audioaufnahme wird von diesem Browser nicht unterstützt.'
-    : mine.length ? `${mine.length} Aufnahme${mine.length > 1 ? 'n' : ''} · ${fmtBytes(mine.reduce((n, r) => n + r.a.size, 0))} – ▶ anhören, 🗑 nur Aufnahme löschen, × ganzen Durchlauf löschen.` : '';
+    : mine.length ? `${mine.length} Aufnahme${mine.length > 1 ? 'n' : ''} · ${fmtBytes(mine.reduce((n, r) => n + r.a.size, 0))} – ▶ anhören, 🗑 nur Aufnahme löschen, × ganzen Durchlauf löschen.` : (state.rec ? 'Mit Audioaufnahme: Nach dem Speichern erscheint hier ▶ zum Anhören.' : '');
   const all = recRuns(), total = all.reduce((n, r) => n + r.a.size, 0);
   $('#recTotal').textContent = all.length ? `${all.length} Aufnahme${all.length > 1 ? 'n' : ''} gespeichert, zusammen ${fmtBytes(total)}.` : 'Keine Aufnahmen gespeichert.';
   $('#bRecDelAll').disabled = !all.length;
@@ -320,6 +310,7 @@ const closePlayer = () => {
   const p = $('#player'); p.pause(); p.removeAttribute('src'); p.load();
   if (playUrl) URL.revokeObjectURL(playUrl);
   playUrl = null; playing = null; $('#playerBox').hidden = true;
+  drawLog();
 };
 async function playRec(run) {
   try {
@@ -329,6 +320,7 @@ async function playRec(run) {
     playUrl = URL.createObjectURL(r.blob); playing = run.d;
     $('#playerLbl').textContent = `Durchlauf vom ${new Date(run.d).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })} · ${fmt(run.s)}`;
     $('#playerBox').hidden = false;
+    drawLog();
     const p = $('#player'); p.src = playUrl;
     // Chrome's MediaRecorder WebM files carry no duration, which breaks the seek bar.
     // Seeking far past the end once makes the browser compute it; then jump back to the start.
@@ -368,7 +360,7 @@ async function syncRecs() {
 
 /* ---------- Speech script ---------- */
 const WPM = 120; // typical speaking rate for a prepared speech, words per minute
-const spE = () => ev(state.sel.speech);
+const spE = cur;
 const drawSpeechInfo = () => {
   const e = spE(), n = wordCount(e.speech);
   if (!n) { $('#spInfo').textContent = 'Noch kein Redetext für diese Veranstaltung.'; return; }
@@ -382,11 +374,6 @@ const loadSpeech = () => {
   $('#speech').value = spE().speech; $('#spSaved').textContent = '';
   $('#bSpRead').disabled = !spE().speech.trim();
   drawSpeechInfo();
-};
-$('#ev3').onchange = () => {
-  let id = $('#ev3').value;
-  if (id === NEW) { id = createFromSelect($('#ev3'), state.sel.speech); if (!id) return; state.sel.speech = id; commit(); renderAll(); return; }
-  state.sel.speech = id; commit(); loadSpeech();
 };
 $('#speech').oninput = () => {
   const e = spE();
@@ -422,14 +409,17 @@ const drawReaderStyle = () => {
   $('#rText').style.fontSize = R().size + 'px';
   $('#rSpeed').textContent = 'Tempo ' + R().speed;
 };
+// Stopwatch display in the reader and the card view (both show the current occasion).
 const drawReaderClock = () => {
-  const on = $('#reader').classList.contains('on') && state.timer && state.timer.e === rEvent;
-  $('#rClock').hidden = !on;
-  if (on) {
-    const t = state.timer, s = t.acc + (t.t0 ? (Date.now() - t.t0) / 1000 : 0);
-    $('#rClock').textContent = fmt(s);
+  const t = state.timer, mine = !!(t && t.e === state.cur);
+  const s = mine ? t.acc + (t.t0 ? (Date.now() - t.t0) / 1000 : 0) : 0;
+  for (const [view, clock, btn] of [['#reader', '#rClock', '#rTimer'], ['#cardview', '#cvClock', '#cvTimer']]) {
+    const on = mine && $(view).classList.contains('on');
+    $(clock).hidden = !on;
+    if (on) $(clock).textContent = fmt(s);
+    $(clock).classList.toggle('live', on && rec.recording);
+    $(btn).classList.toggle('on', !!(mine && t.t0));
   }
-  $('#rTimer').classList.toggle('on', !!(state.timer?.t0 && state.timer.e === rEvent));
 };
 function readerOpen(id) {
   const e = ev(id);
@@ -468,25 +458,139 @@ function readerClose() {
   if (state.timer?.t0 && state.timer.e === rEvent) toast('Stoppuhr läuft weiter – unter „Üben“ speichern.', 'Zu Üben', () => { location.hash = '#ueben'; }, 8000);
 }
 const setReader = (k, d, min, max) => { R()[k] = Math.min(max, Math.max(min, R()[k] + d)); commit(); drawReaderStyle(); };
-$('#bSpRead').onclick = () => readerOpen(state.sel.speech);
-$('#bPrRead').onclick = () => readerOpen(state.sel.practice);
+$('#bSpRead').onclick = () => readerOpen(state.cur);
+$('#bPrRead').onclick = () => readerOpen(state.cur);
 $('#rClose').onclick = readerClose;
 $('#rPlay').onclick = () => readerPlay(!rRaf);
 $('#rSlower').onclick = () => setReader('speed', -1, 1, 10);
 $('#rFaster').onclick = () => setReader('speed', 1, 1, 10);
 $('#rSmaller').onclick = () => setReader('size', -4, 16, 72);
 $('#rBigger').onclick = () => setReader('size', 4, 16, 72);
-// Start/pause the practice stopwatch for this occasion right from the reader.
-$('#rTimer').onclick = () => {
-  if (state.timer && state.timer.e !== rEvent && elapsed() > 0 && !confirm('Für eine andere Veranstaltung läuft schon eine Zeit. Verwerfen und neu starten?')) return;
-  if (state.sel.practice !== rEvent) { state.sel.practice = rEvent; drawEventSelects(); drawPractice(); }
+// Start/pause the practice stopwatch for the current occasion from the reader or card view.
+function toggleTimer() {
+  const t = state.timer;
+  if (t && t.e !== state.cur && (t.acc > 0 || t.t0) && !confirm(`Für „${ev(t.e).name}“ läuft noch eine Zeit. Verwerfen und hier neu starten?`)) return;
   $('#bRun').click();
-};
+}
+$('#rTimer').onclick = toggleTimer;
 $('#reader').addEventListener('keydown', e => {
   if (e.key === 'Escape') readerClose();
   else if (e.key === ' ' && e.target === $('#rText')) { e.preventDefault(); readerPlay(!rRaf); }
   else if (e.key === '+') setReader('speed', 1, 1, 10);
   else if (e.key === '-') setReader('speed', -1, 1, 10);
+});
+
+/* ---------- Flash cards ---------- */
+const drawCards = () => {
+  const cs = cur().cards;
+  $('#cards').innerHTML = cs.map((t, i) => `<li data-i="${i}">
+      <span class="no" aria-hidden="true">${i + 1}</span>
+      <textarea data-i="${i}" aria-label="Karte ${i + 1}" placeholder="Stichpunkte für Karte ${i + 1} …">${esc(t)}</textarea>
+      <span class="tools">
+        <button type="button" class="icon" data-act="up" aria-label="Karte ${i + 1} nach oben" ${i === 0 ? 'disabled' : ''}>↑</button>
+        <button type="button" class="icon" data-act="down" aria-label="Karte ${i + 1} nach unten" ${i === cs.length - 1 ? 'disabled' : ''}>↓</button>
+        <button type="button" class="icon" data-act="del" aria-label="Karte ${i + 1} löschen">🗑</button>
+      </span></li>`).join('');
+  const n = cs.filter(t => t.trim()).length;
+  $('#cdInfo').textContent = cs.length ? `${cs.length} Karte${cs.length > 1 ? 'n' : ''}${n < cs.length ? ` (${cs.length - n} leer)` : ''}` : 'Noch keine Karten für diese Veranstaltung.';
+  $('#bCdShow').disabled = !n;
+  $('#cdAddRow').hidden = cs.length < 3;
+  $('#bPrCards').hidden = !n;
+};
+const addCard = () => {
+  cur().cards.push(''); commit(); drawCards();
+  const ta = $(`#cards textarea[data-i="${cur().cards.length - 1}"]`);
+  ta?.focus(); ta?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+};
+$('#bCdAdd').onclick = addCard;
+$('#bCdAdd2').onclick = addCard;
+$('#cards').addEventListener('input', e => {
+  const i = +e.target.dataset.i; if (e.target.tagName !== 'TEXTAREA' || !(i in cur().cards)) return;
+  cur().cards[i] = e.target.value.slice(0, 3000); commit();
+  const cs = cur().cards, n = cs.filter(t => t.trim()).length;
+  $('#bCdShow').disabled = !n; $('#bPrCards').hidden = !n;
+});
+$('#cards').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const i = +b.closest('li').dataset.i, cs = cur().cards;
+  if (b.dataset.act === 'del') {
+    if (cs[i].trim() && !confirm(`Karte ${i + 1} löschen?`)) return;
+    cs.splice(i, 1);
+  } else {
+    const j = b.dataset.act === 'up' ? i - 1 : i + 1;
+    if (j < 0 || j >= cs.length) return;
+    [cs[i], cs[j]] = [cs[j], cs[i]];
+  }
+  commit(); drawCards();
+  if (b.dataset.act !== 'del') $(`#cards li[data-i="${b.dataset.act === 'up' ? i - 1 : i + 1}"] button[data-act="${b.dataset.act}"]`)?.focus();
+});
+
+let cvList = [], cvIdx = 0, cvTouch = null, cvSwiped = false;
+const drawCardView = dir => {
+  const card = $('#cvCard');
+  const show = () => {
+    $('#cvText').textContent = cvList[cvIdx] ?? '';
+    $('#cvCount').textContent = `${cvIdx + 1} / ${cvList.length}`;
+    $('#cvPrev').disabled = cvIdx === 0;
+    $('#cvNext').textContent = cvIdx === cvList.length - 1 ? 'Letzte Karte' : 'Weiter ›';
+    $('#cvNext').disabled = cvIdx === cvList.length - 1;
+    card.style.fontSize = state.cardSize + 'px';
+    card.scrollTop = 0;
+    card.classList.remove('out-l', 'out-r');
+  };
+  if (!dir || matchMedia('(prefers-reduced-motion: reduce)').matches) { show(); return; }
+  card.classList.add(dir > 0 ? 'out-l' : 'out-r');
+  setTimeout(show, 120);
+};
+const cvGo = d => {
+  const n = Math.min(cvList.length - 1, Math.max(0, cvIdx + d));
+  if (n === cvIdx) { if (navigator.vibrate) try { navigator.vibrate(40); } catch { /* ignore */ } return; }
+  cvIdx = n; drawCardView(d);
+};
+function cardsOpen() {
+  cvList = cur().cards.filter(t => t.trim());
+  if (!cvList.length) return;
+  cvIdx = 0;
+  $('#cvTitle').textContent = cur().name;
+  $('#toast').hidden = true;
+  $('#cardview').classList.add('on');
+  drawCardView(0); drawReaderClock();
+  $('#cvStage').focus?.();
+  wakeOn('cards');
+}
+function cardsClose() {
+  $('#cardview').classList.remove('on');
+  wakeOff('cards');
+  if (state.timer?.t0 && state.timer.e === state.cur) toast('Stoppuhr läuft weiter – unter „Üben“ speichern.', 'Zu Üben', () => { location.hash = '#ueben'; }, 8000);
+}
+$('#bCdShow').onclick = cardsOpen;
+$('#bPrCards').onclick = cardsOpen;
+$('#cvClose').onclick = cardsClose;
+$('#cvPrev').onclick = () => cvGo(-1);
+$('#cvNext').onclick = () => cvGo(1);
+$('#cvTimer').onclick = toggleTimer;
+const setCardSize = d => { state.cardSize = Math.min(80, Math.max(18, state.cardSize + d)); commit(); $('#cvCard').style.fontSize = state.cardSize + 'px'; };
+$('#cvSmaller').onclick = () => setCardSize(-4);
+$('#cvBigger').onclick = () => setCardSize(4);
+// Tap anywhere: next card; tap the left third: previous. Horizontal swipes work too.
+$('#cvStage').addEventListener('pointerdown', e => { cvTouch = { x: e.clientX, y: e.clientY }; cvSwiped = false; });
+$('#cvStage').addEventListener('pointerup', e => {
+  if (!cvTouch) return;
+  const dx = e.clientX - cvTouch.x, dy = e.clientY - cvTouch.y; cvTouch = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { cvSwiped = true; cvGo(dx < 0 ? 1 : -1); }
+});
+$('#cvStage').addEventListener('click', e => {
+  if (cvSwiped) { cvSwiped = false; return; }
+  if (getSelection()?.toString()) return;
+  const r = $('#cvStage').getBoundingClientRect();
+  cvGo(e.clientX - r.left < r.width / 3 ? -1 : 1);
+});
+// Keyboard and presentation clickers (they send PageDown / PageUp).
+addEventListener('keydown', e => {
+  if (!$('#cardview').classList.contains('on')) return;
+  if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key) && e.target.tagName !== 'BUTTON') { e.preventDefault(); cvGo(1); }
+  else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); cvGo(-1); }
+  else if (e.key === 'Escape') cardsClose();
 });
 
 /* ---------- Tips ---------- */
@@ -536,7 +640,7 @@ $('#events').addEventListener('click', e => {
 });
 $('#bAddEv').onclick = () => {
   const e = newEvent('Neue Veranstaltung');
-  state.events.push(e); state.sel.intro = e.id; commit(); renderAll();
+  state.events.push(e); state.cur = e.id; commit(); renderAll();
   $('#en-' + e.id)?.select();
 };
 $('#goal').onchange = () => {
@@ -612,7 +716,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 
 /* ---------- Render ---------- */
 function renderAll() {
-  drawEventSelects(); drawSteps(); loadIntro(); loadSpeech(); drawStars(); drawPractice(); drawEvents();
+  drawEventSelects(); drawSteps(); loadIntro(); loadSpeech(); drawCards(); drawStars(); drawPractice(); drawEvents();
   $('#goal').value = state.goal; $('#theme').value = state.theme;
   $('#recOn').checked = state.rec; $('#recOn').disabled = !recSupported(); drawRecState();
   if (running()) startTick();

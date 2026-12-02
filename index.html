@@ -24,7 +24,7 @@
   <h1>Bühnen-Coach</h1>
   <p id="subtitle">Ruhig auf die Bühne.</p>
   <nav id="nav" aria-label="Bereiche">
-    <a href="#jetzt">Gleich geht's los</a><a href="#einstieg">Mein Einstieg</a><a href="#rede">Rede</a><a href="#ueben">Üben</a><a href="#spick">Spickzettel</a><a href="#mehr">Mehr</a>
+    <a href="#jetzt">Gleich geht's los</a><a href="#einstieg">Mein Einstieg</a><a href="#rede">Rede</a><a href="#karten">Karten</a><a href="#ueben">Üben</a><a href="#spick">Spickzettel</a><a href="#mehr">Mehr</a>
   </nav>
 </header>
 
@@ -107,6 +107,20 @@
   <div class="row" style="margin-top:12px"><button class="ghost" id="bSpDel">Text löschen</button><span class="mute" id="spSaved"></span></div>
 </section>
 
+<section id="s-karten">
+  <h2>Karteikarten</h2>
+  <p class="mute">Eine Karte pro Gedanke – Stichpunkte statt ganzer Sätze. In der Kartenansicht tippst du einfach zur nächsten Karte.</p>
+  <label for="ev4">Veranstaltung</label>
+  <select id="ev4" class="evsel"></select>
+  <div class="row" style="margin-top:14px">
+    <button id="bCdShow">Karten zeigen</button>
+    <button class="ghost" id="bCdAdd">+ Karte</button>
+  </div>
+  <p class="mute" id="cdInfo" role="status"></p>
+  <ol class="cards" id="cards"></ol>
+  <div class="row" id="cdAddRow" style="margin-top:4px"><button class="ghost" id="bCdAdd2">+ Karte hinzufügen</button></div>
+</section>
+
 <section id="s-ueben">
   <h2>Laut üben</h2>
   <p class="mute">Jeder Durchlauf laut und am Stück. Ziel: <span id="goalTxt">8</span> Durchläufe vor dem Termin.</p>
@@ -117,7 +131,7 @@
     <div style="width:9em"><label for="target" style="margin-top:0">Zielzeit (Min)</label><input type="number" id="target" min="1" max="180" inputmode="numeric"></div>
   </div>
   <div class="bar" aria-hidden="true"><i id="tbar" style="width:0"></i></div>
-  <div class="row" style="margin-top:14px"><button id="bRun">Start</button><button class="ghost" id="bSave">Durchlauf speichern</button><button class="ghost" id="bDiscard">Verwerfen</button><button class="ghost" id="bPrRead" hidden>Redetext anzeigen</button></div>
+  <div class="row" style="margin-top:14px"><button id="bRun">Start</button><button class="ghost" id="bSave">Durchlauf speichern</button><button class="ghost" id="bDiscard">Verwerfen</button><button class="ghost" id="bPrRead" hidden>Redetext anzeigen</button><button class="ghost" id="bPrCards" hidden>Karteikarten</button></div>
   <div class="row recrow">
     <label class="check"><input type="checkbox" id="recOn"> 🎙 Mit Audioaufnahme</label>
     <span class="recstate" id="recState" role="status"></span>
@@ -197,6 +211,25 @@
     <button class="rbtn" id="rFaster" aria-label="Schneller scrollen">+</button>
     <span class="rspeed" id="rSpeed"></span>
     <button class="rbtn rtimer" id="rTimer" aria-label="Stoppuhr starten oder pausieren" title="Stoppuhr">⏱</button>
+  </div>
+</div>
+<div class="cardview" id="cardview" role="dialog" aria-modal="true" aria-labelledby="cvTitle">
+  <div class="rbar">
+    <button class="rbtn" id="cvClose" aria-label="Schließen">✕</button>
+    <span class="rtitle" id="cvTitle"></span>
+    <span class="rclock" id="cvClock" hidden></span>
+    <button class="rbtn" id="cvSmaller" aria-label="Schrift kleiner">A−</button>
+    <button class="rbtn" id="cvBigger" aria-label="Schrift größer">A+</button>
+  </div>
+  <div class="cvstage" id="cvStage" aria-live="polite">
+    <div class="icard" id="cvCard"><div class="icard-text" id="cvText"></div></div>
+    <p class="cvhint" id="cvHint">Tippen: weiter · links tippen: zurück · wischen geht auch</p>
+  </div>
+  <div class="rbar rbottom">
+    <button class="rbtn" id="cvPrev" aria-label="Vorherige Karte">‹</button>
+    <span class="cvcount" id="cvCount"></span>
+    <button class="rplay" id="cvNext">Weiter ›</button>
+    <button class="rbtn rtimer" id="cvTimer" aria-label="Stoppuhr starten oder pausieren" title="Stoppuhr">⏱</button>
   </div>
 </div>
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button id="toastBtn" hidden></button></div>
