@@ -1,7 +1,8 @@
 import { load, save, persist, normalize, newEvent, SCHEMA } from './store.js';
 import { readSpeechFile, wordCount, SpeechFileError, MAX_CHARS } from './speech.js';
+import { RunRecorder, recSupported, putRec, getRec, delRec, allRecIds, pruneRecs, fmtBytes } from './recorder.js';
 
-export const VERSION = '1.3.0';
+export const VERSION = '1.4.0';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -217,8 +218,9 @@ const drawLog = () => {
   $('#pbar').style.width = Math.min(100, r.length / g * 100) + '%';
   $('#ptext').textContent = r.length + ' von ' + g + ' Durchläufen' + (r.length >= g ? ' – stark, Ziel erreicht.' : '');
   $('#log').innerHTML = r.length
-    ? r.slice().reverse().map(x => `<tr><td>${esc(new Date(x.d).toLocaleDateString('de-DE'))}</td><td class="n">${esc(fmt(x.s))}</td><td class="n">${'★'.repeat(x.g) || '–'}</td><td class="x"><button type="button" class="icon" data-del="${x.d}" aria-label="Durchlauf vom ${esc(new Date(x.d).toLocaleString('de-DE'))} löschen">×</button></td></tr>`).join('')
+    ? r.slice().reverse().map(x => `<tr><td>${esc(new Date(x.d).toLocaleDateString('de-DE'))}</td><td class="n">${esc(fmt(x.s))}</td><td class="n">${'★'.repeat(x.g) || '–'}</td><td class="x">${x.a ? `<button type="button" class="icon play" data-play="${x.d}" aria-label="Aufnahme vom ${esc(new Date(x.d).toLocaleString('de-DE'))} anhören" title="Anhören">▶</button><button type="button" class="icon" data-delrec="${x.d}" aria-label="Nur die Aufnahme löschen" title="Aufnahme löschen (${fmtBytes(x.a.size)})">🗑</button>` : ''}<button type="button" class="icon" data-del="${x.d}" aria-label="Durchlauf vom ${esc(new Date(x.d).toLocaleString('de-DE'))} löschen" title="Durchlauf löschen">×</button></td></tr>`).join('')
     : '<tr><td colspan="4" class="mute">Noch keine Durchläufe. Der erste ist der wichtigste.</td></tr>';
+  drawRecInfo();
 };
 const drawPractice = () => { $('#target').value = curE().target; $('#bPrRead').hidden = !curE().speech.trim(); drawClock(); drawLog(); };
 
@@ -226,35 +228,143 @@ $('#ev2').onchange = () => {
   // Switching occasion pauses a running timer of the other occasion.
   let id = $('#ev2').value;
   if (id === NEW) { id = createFromSelect($('#ev2'), state.sel.practice); if (!id) return; }
-  if (state.timer?.t0) { state.timer.acc += (Date.now() - state.timer.t0) / 1000; state.timer.t0 = null; stopTick(); }
+  if (state.timer?.t0) { state.timer.acc += (Date.now() - state.timer.t0) / 1000; state.timer.t0 = null; stopTick(); rec.pause(); }
   state.sel.practice = id; commit(); renderAll();
 };
 $('#target').onchange = () => {
   const v = Math.min(180, Math.max(1, Math.round(+$('#target').value) || 1));
   curE().target = v; $('#target').value = v; commit(); drawClock(); drawEvents();
 };
-$('#bRun').onclick = () => {
+let busy = false;
+$('#bRun').onclick = async () => {
+  if (busy) return;
   const e = curE().id;
-  if (!state.timer || state.timer.e !== e) state.timer = { e, t0: null, acc: 0 };
-  if (state.timer.t0) { state.timer.acc += (Date.now() - state.timer.t0) / 1000; state.timer.t0 = null; stopTick(); }
-  else { state.timer.t0 = Date.now(); startTick(); }
-  commit(); drawClock();
+  if (!state.timer || state.timer.e !== e) { rec.cancel(); state.timer = { e, t0: null, acc: 0 }; }
+  if (state.timer.t0) {
+    state.timer.acc += (Date.now() - state.timer.t0) / 1000; state.timer.t0 = null; stopTick();
+    rec.pause();
+  } else {
+    // Ask for the microphone before the clock starts, so the recording covers the whole run.
+    if (state.rec && recSupported() && !rec.stale) {
+      if (rec.active) rec.resume();
+      else {
+        busy = true;
+        try { await rec.start(); }
+        catch { toast('Kein Zugriff aufs Mikrofon – die Übung läuft ohne Aufnahme. Freigabe in den Browser-Einstellungen.', null, null, 8000); }
+        busy = false;
+      }
+    }
+    state.timer.t0 = Date.now(); startTick();
+  }
+  commit(); drawClock(); drawRecState();
 };
-const resetTimer = () => { state.timer = null; stopTick(); rating = 0; commit(); drawClock(); drawStars(); };
-$('#bSave').onclick = () => {
+const resetTimer = () => { state.timer = null; stopTick(); rec.cancel(); rating = 0; commit(); drawClock(); drawStars(); };
+$('#bSave').onclick = async () => {
+  if (busy) return;
   const s = elapsed();
   if (s < 5) { toast('Erst ein paar Sekunden laufen lassen.'); return; }
-  state.runs.push({ e: curE().id, d: Date.now(), s: Math.round(s), g: rating });
+  busy = true;
+  const run = { e: curE().id, d: Date.now(), s: Math.round(s), g: rating };
+  let msg = 'Durchlauf gespeichert.';
+  const audio = (rec.active || rec.stale) ? await rec.finish() : null;
+  if (audio) {
+    try { await putRec(run.d, audio.blob, audio.mime); run.a = { size: audio.blob.size, mime: audio.mime }; msg = `Durchlauf mit Aufnahme gespeichert (${fmtBytes(audio.blob.size)}).`; }
+    catch { msg = 'Durchlauf gespeichert – die Aufnahme passte nicht mehr in den Speicher.'; }
+  }
+  state.runs.push(run);
+  busy = false;
   resetTimer(); drawLog();
-  toast('Durchlauf gespeichert.');
+  toast(msg);
 };
 $('#bDiscard').onclick = () => { if (elapsed() > 0 && confirm('Laufende Zeit verwerfen?')) resetTimer(); };
 $('#stars').addEventListener('click', e => { const n = +e.target.dataset.n; if (n) { rating = rating === n ? 0 : n; drawStars(); } });
-$('#log').addEventListener('click', e => {
-  const d = +e.target.dataset.del;
-  if (!d || !confirm('Diesen Durchlauf löschen?')) return;
-  state.runs = state.runs.filter(r => !(r.d === d && r.e === curE().id)); commit(); drawLog();
+$('#log').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const run = state.runs.find(r => r.d === +(b.dataset.play || b.dataset.delrec || b.dataset.del) && r.e === curE().id);
+  if (!run) return;
+  if (b.dataset.play) playRec(run);
+  else if (b.dataset.delrec) {
+    if (!confirm(`Aufnahme löschen (${fmtBytes(run.a.size)})? Der Durchlauf selbst bleibt erhalten.`)) return;
+    await dropRec(run); commit(); drawLog();
+  } else {
+    if (!confirm(run.a ? 'Diesen Durchlauf samt Aufnahme löschen?' : 'Diesen Durchlauf löschen?')) return;
+    await dropRec(run);
+    state.runs = state.runs.filter(r => r !== run); commit(); drawLog();
+  }
 });
+
+/* ---------- Audio recordings ---------- */
+const rec = new RunRecorder();
+let playing = null, playUrl = null;
+const drawRecState = () => {
+  const el = $('#recState');
+  const live = rec.recording;
+  el.classList.toggle('live', live);
+  el.textContent = live ? 'Aufnahme läuft' : rec.active ? 'Aufnahme pausiert' : rec.stale ? 'Aufnahme beendet – wird beim Speichern gesichert' : '';
+  $('#rClock').classList.toggle('live', live);
+};
+rec.onstate = st => {
+  if (st === 'ended') toast('Das Mikrofon wurde vom System beendet. Das bisher Aufgenommene wird beim Speichern gesichert.', null, null, 8000);
+  drawRecState();
+};
+const recRuns = () => state.runs.filter(r => r.a);
+const drawRecInfo = () => {
+  const mine = state.runs.filter(r => r.a && r.e === curE().id);
+  $('#recInfo').textContent = !recSupported() ? 'Audioaufnahme wird von diesem Browser nicht unterstützt.'
+    : mine.length ? `${mine.length} Aufnahme${mine.length > 1 ? 'n' : ''} · ${fmtBytes(mine.reduce((n, r) => n + r.a.size, 0))} – ▶ anhören, 🗑 nur Aufnahme löschen, × ganzen Durchlauf löschen.` : '';
+  const all = recRuns(), total = all.reduce((n, r) => n + r.a.size, 0);
+  $('#recTotal').textContent = all.length ? `${all.length} Aufnahme${all.length > 1 ? 'n' : ''} gespeichert, zusammen ${fmtBytes(total)}.` : 'Keine Aufnahmen gespeichert.';
+  $('#bRecDelAll').disabled = !all.length;
+};
+const closePlayer = () => {
+  const p = $('#player'); p.pause(); p.removeAttribute('src'); p.load();
+  if (playUrl) URL.revokeObjectURL(playUrl);
+  playUrl = null; playing = null; $('#playerBox').hidden = true;
+};
+async function playRec(run) {
+  try {
+    const r = await getRec(run.d);
+    if (!r) throw new Error('missing');
+    closePlayer();
+    playUrl = URL.createObjectURL(r.blob); playing = run.d;
+    $('#playerLbl').textContent = `Durchlauf vom ${new Date(run.d).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })} · ${fmt(run.s)}`;
+    $('#playerBox').hidden = false;
+    const p = $('#player'); p.src = playUrl;
+    // Chrome's MediaRecorder WebM files carry no duration, which breaks the seek bar.
+    // Seeking far past the end once makes the browser compute it; then jump back to the start.
+    p.onloadedmetadata = () => {
+      if (p.duration !== Infinity) { p.play().catch(() => {}); return; }
+      p.ontimeupdate = () => { p.ontimeupdate = null; p.currentTime = 0; p.play().catch(() => {}); };
+      p.currentTime = 1e101;
+    };
+    $('#playerBox').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  } catch {
+    delete run.a; commit(); drawLog();
+    toast('Diese Aufnahme ist auf dem Gerät nicht mehr vorhanden.');
+  }
+}
+async function dropRec(run) {
+  if (playing === run.d) closePlayer();
+  if (run.a) { try { await delRec(run.d); } catch { /* already gone */ } delete run.a; }
+}
+$('#playerClose').onclick = closePlayer;
+$('#recOn').onchange = () => { state.rec = $('#recOn').checked; commit(); };
+$('#bRecDelAll').onclick = async () => {
+  const all = recRuns();
+  if (!all.length || !confirm(`Alle ${all.length} Aufnahmen löschen (${fmtBytes(all.reduce((n, r) => n + r.a.size, 0))})? Die Durchläufe bleiben erhalten.`)) return;
+  for (const r of all) await dropRec(r);
+  commit(); drawLog(); toast('Alle Aufnahmen gelöscht.');
+};
+// Keep IndexedDB and run list consistent (deleted occasions, imports, other devices).
+async function syncRecs() {
+  try {
+    await pruneRecs(state.runs.filter(r => r.a).map(r => r.d));
+    const have = new Set(await allRecIds());
+    let changed = false;
+    for (const r of state.runs) if (r.a && !have.has(String(r.d))) { delete r.a; changed = true; }
+    if (changed) { commit(); drawLog(); }
+  } catch { /* IndexedDB unavailable – recordings simply not offered */ }
+}
 
 /* ---------- Speech script ---------- */
 const WPM = 120; // typical speaking rate for a prepared speech, words per minute
@@ -420,8 +530,9 @@ $('#events').addEventListener('click', e => {
   if (!confirm(`„${x.name}“ mit Einstieg und allen Durchläufen löschen?`)) return;
   state.events = state.events.filter(v => v.id !== id);
   state.runs = state.runs.filter(r => r.e !== id);
+  if (state.timer?.e === id) rec.cancel();
   if (state.timer?.e === id) { state.timer = null; stopTick(); }
-  state = normalize(state); commit(); renderAll();
+  state = normalize(state); commit(); renderAll(); syncRecs();
 });
 $('#bAddEv').onclick = () => {
   const e = newEvent('Neue Veranstaltung');
@@ -457,7 +568,7 @@ $('#fImport').onchange = async () => {
     if (raw?.app !== 'buehnen-coach' || raw.schema > SCHEMA) throw new Error('format');
     const next = normalize(raw);
     if (!confirm(`Import enthält ${next.events.length} Veranstaltungen und ${next.runs.length} Durchläufe. Die Daten auf diesem Gerät werden ersetzt. Fortfahren?`)) return;
-    state = next; stopTick(); commit(); applyTheme(); renderAll();
+    state = next; stopTick(); rec.cancel(); closePlayer(); commit(); applyTheme(); renderAll(); syncRecs();
     $('#dataMsg').textContent = 'Import abgeschlossen.';
   } catch {
     $('#dataMsg').textContent = 'Diese Datei ist kein Bühnen-Coach-Export (oder stammt aus einer neueren Version).';
@@ -503,11 +614,13 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 function renderAll() {
   drawEventSelects(); drawSteps(); loadIntro(); loadSpeech(); drawStars(); drawPractice(); drawEvents();
   $('#goal').value = state.goal; $('#theme').value = state.theme;
+  $('#recOn').checked = state.rec; $('#recOn').disabled = !recSupported(); drawRecState();
   if (running()) startTick();
 }
 $('#ver').textContent = 'v' + VERSION;
 renderAll();
 persist();
+syncRecs();
 
 // Keep tabs of the same app in sync (e.g. desktop with two windows).
 addEventListener('storage', e => { if (e.key === 'bc_state') { state = load(); applyTheme(); renderAll(); } });

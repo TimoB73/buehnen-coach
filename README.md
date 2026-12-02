@@ -8,6 +8,7 @@ Installierbare Web-App (PWA) gegen Lampenfieber – läuft auf Android, iPhone/i
 - **Mein Einstieg:** erste Sätze und Übergangssätze je Veranstaltung, Vollbild-Anzeige („Groß anzeigen“). Neue Veranstaltungen direkt im Auswahlmenü über „＋ Neue Veranstaltung …“ anlegen.
 - **Rede:** ganzer Redetext je Veranstaltung – Datei laden (.docx, .odt, .txt, .md) oder einfügen. Wortzahl und geschätzte Sprechzeit (120 Wörter/Min.). „Lesen & üben“ öffnet einen Lesemodus mit einstellbarer Schriftgröße, automatischem Scrollen (Teleprompter) und Stoppuhr. PDF wird nicht direkt unterstützt (Text kopieren und einfügen).
 - **Üben:** Stoppuhr mit Zielzeit, Bewertung 1–5, Fortschritt bis zum Ziel (Standard 8 Durchläufe). Läuft nach Neuladen weiter.
+- **Audioaufnahme beim Üben** (abschaltbar): läuft synchron zur Stoppuhr, wird mit dem Durchlauf gespeichert (IndexedDB, nur auf dem Gerät, nicht im Export). ▶ anhören, 🗑 einzeln löschen, unter *Mehr* alle löschen.
 - **Spickzettel:** Tipps gegen Lampenfieber.
 - **Mehr:** Veranstaltungen verwalten, Ziel festlegen, Export/Import, Installation, Hell/Dunkel.
 - Bildschirm bleibt beim Atmen, Üben und in der Vollbild-Anzeige an (Wake Lock, wo unterstützt).

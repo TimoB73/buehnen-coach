@@ -118,12 +118,21 @@
   </div>
   <div class="bar" aria-hidden="true"><i id="tbar" style="width:0"></i></div>
   <div class="row" style="margin-top:14px"><button id="bRun">Start</button><button class="ghost" id="bSave">Durchlauf speichern</button><button class="ghost" id="bDiscard">Verwerfen</button><button class="ghost" id="bPrRead" hidden>Redetext anzeigen</button></div>
+  <div class="row recrow">
+    <label class="check"><input type="checkbox" id="recOn"> 🎙 Mit Audioaufnahme</label>
+    <span class="recstate" id="recState" role="status"></span>
+  </div>
   <label id="starsLbl">Wie fühlte es sich an?</label>
   <div class="stars" id="stars" role="radiogroup" aria-labelledby="starsLbl"></div>
   <h3>Fortschritt</h3>
   <div class="bar"><i id="pbar" style="width:0"></i></div>
   <p class="mute" id="ptext"></p>
-  <table><thead><tr><th>Datum</th><th class="n">Dauer</th><th class="n">Gefühl</th><th class="n"><span class="sr">Löschen</span></th></tr></thead><tbody id="log"></tbody></table>
+  <div class="card player" id="playerBox" hidden>
+    <div class="row" style="justify-content:space-between"><b id="playerLbl"></b><button type="button" class="icon" id="playerClose" aria-label="Wiedergabe schließen">✕</button></div>
+    <audio id="player" controls preload="metadata"></audio>
+  </div>
+  <table><thead><tr><th>Datum</th><th class="n">Dauer</th><th class="n">Gefühl</th><th class="n"><span class="sr">Aktionen</span></th></tr></thead><tbody id="log"></tbody></table>
+  <p class="mute" id="recInfo"></p>
 </section>
 
 <section id="s-spick">
@@ -150,6 +159,11 @@
     <input type="file" id="fImport" accept="application/json,.json" hidden>
   </div>
   <p class="mute" id="dataMsg" role="status"></p>
+
+  <h3>Audioaufnahmen</h3>
+  <p class="mute" id="recTotal">Keine Aufnahmen gespeichert.</p>
+  <p class="mute">Aufnahmen bleiben nur auf diesem Gerät und sind nicht im Export enthalten.</p>
+  <div class="row"><button class="ghost" id="bRecDelAll" disabled>Alle Aufnahmen löschen</button></div>
 
   <h3>App installieren</h3>
   <div id="install">

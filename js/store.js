@@ -25,7 +25,8 @@ export const defaultState = () => ({
       ph: 'z. B. „Imagine a copper line thinner than a human hair …“',
     },
   ],
-  runs: [],          // {e: eventId, d: epoch ms, s: seconds, g: 0..5}
+  runs: [],          // {e: eventId, d: epoch ms, s: seconds, g: 0..5, a?: {size, mime} audio recording in IndexedDB}
+  rec: true,         // record audio while practising
   timer: null,       // running/paused practice timer: {e, t0|null, acc}
 });
 
@@ -54,7 +55,8 @@ export function normalize(raw) {
 
   const runs = Array.isArray(raw.runs)
     ? raw.runs.filter(r => r && ids.has(r.e) && Number.isFinite(+r.d) && Number.isFinite(+r.s))
-        .map(r => ({ e: r.e, d: +r.d, s: num(r.s, 0, 86400, 0), g: num(r.g, 0, 5, 0) }))
+        .map(r => ({ e: r.e, d: +r.d, s: num(r.s, 0, 86400, 0), g: num(r.g, 0, 5, 0),
+          ...(r.a && Number.isFinite(+r.a.size) ? { a: { size: +r.a.size, mime: str(r.a.mime).slice(0, 60) } } : {}) }))
     : [];
 
   let timer = null;
@@ -73,6 +75,7 @@ export function normalize(raw) {
     done: Array.isArray(raw.done) ? raw.done.filter(Number.isInteger) : [],
     sel: { intro: pick(raw.sel?.intro), practice: pick(raw.sel?.practice), speech: pick(raw.sel?.speech) },
     reader: { size: num(raw.reader?.size, 16, 72, 28), speed: num(raw.reader?.speed, 1, 10, 4) },
+    rec: raw.rec !== false,
     events, runs, timer,
   };
 }
