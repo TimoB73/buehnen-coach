@@ -1,8 +1,9 @@
 import { load, save, persist, normalize, newEvent, SCHEMA } from './store.js';
 import { readSpeechFile, wordCount, SpeechFileError, MAX_CHARS } from './speech.js';
+import { speechToCards } from './cards.js';
 import { RunRecorder, recSupported, putRec, getRec, delRec, allRecIds, pruneRecs, fmtBytes } from './recorder.js';
 
-export const VERSION = '1.5.0';
+export const VERSION = '1.6.0';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -62,6 +63,7 @@ const show = () => {
   document.querySelectorAll('#nav a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + t));
   // On narrow screens the tab bar scrolls; keep the active tab in view.
   $(`#nav a[href="#${t}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (t === 'karten') document.querySelectorAll('#cards textarea').forEach(ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px'; });
 };
 addEventListener('hashchange', show);
 show();
@@ -373,13 +375,14 @@ const drawSpeechInfo = () => {
 const loadSpeech = () => {
   $('#speech').value = spE().speech; $('#spSaved').textContent = '';
   $('#bSpRead').disabled = !spE().speech.trim();
+  $('#bSpCards').disabled = !spE().speech.trim();
   drawSpeechInfo();
 };
 $('#speech').oninput = () => {
   const e = spE();
   e.speech = $('#speech').value.slice(0, MAX_CHARS);
   commit(); $('#spSaved').textContent = 'Gespeichert auf diesem Gerät';
-  $('#bSpRead').disabled = !e.speech.trim(); drawSpeechInfo(); drawPractice();
+  $('#bSpRead').disabled = !e.speech.trim(); $('#bSpCards').disabled = !e.speech.trim(); drawSpeechInfo(); drawPractice(); drawCards();
 };
 $('#bSpLoad').onclick = () => $('#fSpeech').click();
 $('#fSpeech').onchange = async () => {
@@ -481,6 +484,8 @@ $('#reader').addEventListener('keydown', e => {
 });
 
 /* ---------- Flash cards ---------- */
+// Card editor fields grow with their content so no bullet point is hidden.
+const fit = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px'; };
 const drawCards = () => {
   const cs = cur().cards;
   $('#cards').innerHTML = cs.map((t, i) => `<li data-i="${i}">
@@ -496,6 +501,9 @@ const drawCards = () => {
   $('#bCdShow').disabled = !n;
   $('#cdAddRow').hidden = cs.length < 3;
   $('#bPrCards').hidden = !n;
+  document.querySelectorAll('#cards textarea').forEach(fit);
+  $('#bCdGen').disabled = !cur().speech.trim();
+  $('#bCdGen').title = cur().speech.trim() ? 'Jeder Absatz wird eine Karte, Sätze werden Stichpunkte' : 'Erst im Reiter „Rede“ einen Redetext hinterlegen';
 };
 const addCard = () => {
   cur().cards.push(''); commit(); drawCards();
@@ -503,10 +511,22 @@ const addCard = () => {
   ta?.focus(); ta?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 };
 $('#bCdAdd').onclick = addCard;
+// Build cards from the speech script; existing cards are replaced but can be restored via the toast.
+function generateCards() {
+  const e = cur(), made = speechToCards(e.speech);
+  if (!made.length) { toast('Kein Redetext vorhanden – erst im Reiter „Rede“ einfügen oder laden.'); return; }
+  const before = e.cards.slice();
+  e.cards = made; commit(); drawCards();
+  location.hash = '#karten';
+  toast(`${made.length} Karte${made.length > 1 ? 'n' : ''} aus dem Redetext erzeugt${before.length ? ` – ${before.length} alte ersetzt` : ''}.`,
+    before.length ? 'Rückgängig' : null, () => { e.cards = before; commit(); drawCards(); toast('Alte Karten wiederhergestellt.'); }, 10000);
+}
+$('#bCdGen').onclick = generateCards;
+$('#bSpCards').onclick = generateCards;
 $('#bCdAdd2').onclick = addCard;
 $('#cards').addEventListener('input', e => {
   const i = +e.target.dataset.i; if (e.target.tagName !== 'TEXTAREA' || !(i in cur().cards)) return;
-  cur().cards[i] = e.target.value.slice(0, 3000); commit();
+  cur().cards[i] = e.target.value.slice(0, 3000); commit(); fit(e.target);
   const cs = cur().cards, n = cs.filter(t => t.trim()).length;
   $('#bCdShow').disabled = !n; $('#bPrCards').hidden = !n;
 });

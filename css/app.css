@@ -127,7 +127,7 @@ ol.cards{list-style:none;padding:0;margin:8px 0 0;counter-reset:card}
 ol.cards li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;background:var(--card);border:1px solid var(--line);
   border-top:4px solid #c0392b;border-radius:10px;padding:10px 10px 10px 12px;margin:0 0 10px}
 ol.cards .no{font:700 20px "Archivo Narrow",sans-serif;color:var(--mute);min-width:1.6em;padding-top:8px}
-ol.cards textarea{min-height:88px;border:0;background:transparent;padding:8px 4px;resize:vertical}
+ol.cards textarea{min-height:88px;border:0;background:transparent;padding:8px 4px;resize:none;overflow:hidden}
 ol.cards textarea:focus-visible{outline:2px solid var(--spot)}
 ol.cards .tools{display:flex;flex-direction:column;gap:2px}
 ol.cards .tools .icon{min-height:36px;min-width:40px}
